@@ -114,6 +114,13 @@ Describe 'Resolve-PSWScanRange' {
         $r.Count | Should -BeOfType [long]
     }
 
+    It 'completes an end that is only the last number: <Start> <End>' -ForEach @(
+        @{ Start = '192.168.1.10-50'; End = '' }, @{ Start = '192.168.1.10 - 50'; End = '' }, @{ Start = '192.168.1.10'; End = '50' }
+    ) {
+        $r = Resolve-PSWScanRange -Start $Start -End $End
+        "$($r.StartIP) $($r.EndIP) $($r.Count)" | Should -BeExactly '192.168.1.10 192.168.1.50 41'
+    }
+
     It 'swaps a reversed range and says so' {
         foreach ($r in @((Resolve-PSWScanRange -Start '10.0.0.9' -End '10.0.0.5'), (Resolve-PSWScanRange -Start '10.0.0.9-10.0.0.5'))) {
             $r.IsValid | Should -BeTrue
@@ -131,7 +138,8 @@ Describe 'Resolve-PSWScanRange' {
         @{ Start = '192.168.1/24'; End = ''; Named = '192.168.1/24' }
         @{ Start = '192.168.1.0/255.255.255.0'; End = ''; Named = '192.168.1.0/255.255.255.0' }
         @{ Start = '192.168.1.0/24'; End = '192.168.1.20'; Named = '192.168.1.0/24' }
-        @{ Start = '192.168.1.1-50'; End = ''; Named = '50' }
+        @{ Start = '192.168.1.1-500'; End = ''; Named = '192.168.1.500' }
+        @{ Start = '50-192.168.1.1'; End = ''; Named = '50' }
         @{ Start = '192.168.1.1-'; End = ''; Named = '192.168.1.1-' }
         @{ Start = '10.0.0.1-10.0.0.5-10.0.0.9'; End = ''; Named = '10.0.0.5-10.0.0.9' }
         @{ Start = 'my-server'; End = ''; Named = 'my' }
@@ -595,6 +603,11 @@ Describe 'Get-PSWDeviceType' {
             if ($label -cne $expected) { "$name=$label" }
         }
         $bad | Should -BeNullOrEmpty
+    }
+
+    It 'takes "server" for a part of the name, but not in observer or preserver' {
+        foreach ($name in 'fileserver', 'web-server2', 'coreserver', 'mailsrv') { Get-PSWDeviceType -IPAddress '10.0.0.5' -Hostname $name -Gateway '10.0.0.1' | Should -Match 'Server' }
+        foreach ($name in 'observer01', 'preserver') { Get-PSWDeviceType -IPAddress '10.0.0.5' -Hostname $name -Gateway '10.0.0.1' | Should -BeExactly 'Unknown' }
     }
 
     It 'does not depend on the culture (Turkish has a different lower-case i)' {

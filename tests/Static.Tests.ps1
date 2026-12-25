@@ -1,10 +1,10 @@
-# Static checks on the two published scripts. Nothing here runs the scripts or touches the network.
+# Checks on the two published script files. Nothing here touches the network; only the last group starts them, to quit at once.
 # These rules exist because each one was a real defect in an earlier version (see the comments on the tests).
 
 BeforeDiscovery {
     $script:Targets = @(
-        @{ Name = 'powersweep.ps1'; Key = 'full'; Entry = 'Start-PowerSweep'; MaxLines = 2800 }
-        @{ Name = 'PowerSweeplite.ps1'; Key = 'lite'; Entry = 'Start-PowerSweepLite'; MaxLines = 1600 }
+        @{ Name = 'powersweep.ps1'; Key = 'full'; Entry = 'Start-PowerSweep'; MaxLines = 2900 }
+        @{ Name = 'PowerSweeplite.ps1'; Key = 'lite'; Entry = 'Start-PowerSweepLite'; MaxLines = 1650 }
     )
 }
 
@@ -30,7 +30,8 @@ Describe 'Source file <Name>' -ForEach $script:Targets {
         $bytes = [System.IO.File]::ReadAllBytes($path)
         $text = [System.IO.File]::ReadAllText($path)
         $ast = Get-PSWScriptAst -Path $path
-        $functions = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $false))
+        $body = Get-PSWScriptBody -Ast $ast
+        $functions = @($body.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] })
     }
 
     It 'is pure ASCII with no byte order mark' {
@@ -83,12 +84,17 @@ Describe 'Source file <Name>' -ForEach $script:Targets {
         @($functions | Where-Object { $_.Name -match '^global:' }).Count | Should -Be 0
     }
 
-    It 'has only function definitions at top level, followed by one call to <Entry>' {
-        # Tests (and anyone dot-sourcing the functions) rely on nothing running at load time except the entry call.
-        $ast.ParamBlock | Should -BeNullOrEmpty
-        $ast.BeginBlock | Should -BeNullOrEmpty
-        $ast.ProcessBlock | Should -BeNullOrEmpty
-        $statements = @($ast.EndBlock.Statements)
+    It 'is one "& { }" block that holds function definitions, followed by one call to <Entry>' {
+        # The block keeps the functions out of the session that ran "irm ... | iex". The tests load the functions from it
+        # and rely on nothing running at load time except the entry call.
+        foreach ($part in $ast, $body) {
+            $part.ParamBlock | Should -BeNullOrEmpty
+            $part.BeginBlock | Should -BeNullOrEmpty
+            $part.ProcessBlock | Should -BeNullOrEmpty
+        }
+        @($ast.EndBlock.Statements).Count | Should -Be 1
+        $body | Should -Not -Be $ast
+        $statements = @($body.EndBlock.Statements)
         $other = @($statements | Where-Object { $_ -isnot [System.Management.Automation.Language.FunctionDefinitionAst] })
         $other.Count | Should -Be 1 -Because ('unexpected top-level statement(s) at line(s) ' + (($other | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '))
         $other[0].Extent.Text.Trim() | Should -BeExactly $Entry
@@ -97,7 +103,7 @@ Describe 'Source file <Name>' -ForEach $script:Targets {
     }
 
     It 'names every function Verb-PSWNoun with an approved verb' {
-        # The functions end up in the caller's session under "irm | iex"; generic names such as Show-Menu would shadow theirs.
+        # A name of its own never hides a command of the session, such as a Show-Menu from the user's profile.
         $approved = @(Get-Verb | ForEach-Object { $_.Verb })
         $bad = @()
         foreach ($f in $functions) {
@@ -211,5 +217,29 @@ Describe 'Shared core' {
             if ($commandName -and ($commandName -match '-PSW|^Start-PowerSweep') -and ($coreNames -notcontains $commandName)) { $missing += $commandName }
         }
         (@($missing | Sort-Object -Unique) -join ', ') | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Started with Invoke-Expression, <Name>' -ForEach $script:Targets {
+    It 'leaves no function and no variable behind and ends without an error' {
+        # The way "irm ... | iex" runs it, in a shell of its own. The answer Q ends it at the first prompt.
+        $file = Join-Path $TestDrive "session-$Key.ps1"
+        [System.IO.File]::WriteAllText($file, @'
+param([string]$Path)
+function Get-Snapshot {
+    Get-ChildItem function: | ForEach-Object { $_.Name }
+    Get-Variable -Scope 1 | Where-Object { $_.Name -notmatch '^(before|after|_|\?|\^|\$|Error|Matches|PSItem|StackTrace|LASTEXITCODE|foreach|switch)$' } | ForEach-Object { '$' + $_.Name }
+}
+$before = @(Get-Snapshot)
+Invoke-Expression ([System.IO.File]::ReadAllText($Path))
+$after = @(Get-Snapshot)
+"LEFT=$(@($after | Where-Object { $before -notcontains $_ }) -join ',')"
+"ERRORS=$($Error.Count)"
+'@)
+        $shell = (Get-Process -Id $PID).Path
+        $lines = @('Q' | & $shell -NoProfile -File $file (Get-PSWScriptPath -Script $Key) | ForEach-Object { "$_" })
+        $lines | Should -Contain 'Goodbye.'
+        $lines | Should -Contain 'LEFT='
+        $lines | Should -Contain 'ERRORS=0'
     }
 }

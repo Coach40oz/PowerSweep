@@ -132,9 +132,9 @@ Describe 'Layout at width <Width>' -ForEach $script:Widths {
     }
 
     It 'keeps banner, header, status, progress and prompts inside the layout' {
-        Show-PSWBanner -Version 'v4.2' -Tagline 'Network discovery'
-        Show-PSWBanner -Version 'v4.2' -Tagline $long
-        Show-PSWHeader -Text 'PowerSweep v4.2'
+        Show-PSWBanner -Version 'v5.0' -Tagline 'Network discovery'
+        Show-PSWBanner -Version 'v5.0' -Tagline $long
+        Show-PSWHeader -Text 'PowerSweep v5.0'
         Show-PSWHeader -Text $long
         Write-PSWStatus -Text $long
         [void](Read-PSWLine -Prompt ('Ports, e.g. 22,80,443 or 8000-8010 (Enter = keep, D = default 29)'))
@@ -278,7 +278,7 @@ Describe 'Banner' {
     AfterEach { Disable-PSWVirtualConsole }
 
     It 'draws exactly the block letters of v4.1' {
-        Show-PSWBanner -Version 'v4.2' -Tagline 'Tag'
+        Show-PSWBanner -Version 'v5.0' -Tagline 'Tag'
         $lines = @(Get-PSWScreenLines)
         $lines.Count | Should -Be 7
         # The six art rows joined with LF, without the left margin and trailing blanks, hashed (this file must stay ASCII).
@@ -288,20 +288,20 @@ Describe 'Banner' {
         $hash = [System.BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($art))) -replace '-'
         $sha.Dispose()
         $hash | Should -Be 'CD56A1C692168C1C6BF666565B3D863BD25060A13A071356E8E3B6FE8AD6846B'
-        $lines[6].Trim() | Should -BeExactly 'Tag  v4.2'
+        $lines[6].Trim() | Should -BeExactly 'Tag  v5.0'
     }
 
     It 'draws a <Rows>-row title at width <Width>' -ForEach @(
         @{ Width = 87; Rows = 6 }, @{ Width = 86; Rows = 3 }, @{ Width = 80; Rows = 3 }, @{ Width = 76; Rows = 3 }, @{ Width = 75; Rows = 1 }, @{ Width = 40; Rows = 1 }
     ) {
         Enable-PSWVirtualConsole -Width $Width
-        Show-PSWBanner -Version 'v4.2' -Tagline 'Tag' -Animate
+        Show-PSWBanner -Version 'v5.0' -Tagline 'Tag' -Animate
         $lines = @(Get-PSWScreenLines)
         $lines.Count | Should -Be ($Rows + 1)
         foreach ($line in $lines) { $line.Length | Should -BeLessThan $Width }
         if ($Rows -eq 3) { ($lines[0..2] -join '') -replace "[ $($glyph.Block)$($glyph.Upper)$($glyph.Lower)]" | Should -BeExactly '' }
         if ($Rows -eq 1) { $lines[0].Trim() | Should -BeExactly 'PowerSweep' }
-        $lines[-1].Trim() | Should -BeExactly 'Tag  v4.2'
+        $lines[-1].Trim() | Should -BeExactly 'Tag  v5.0'
         $global:PSWTest.SleepMs | Should -BeLessOrEqual 350
     }
 
@@ -309,7 +309,7 @@ Describe 'Banner' {
         $calls = New-Object System.Collections.ArrayList
         function Write-Host { param([Parameter(Position = 0)]$Object, $ForegroundColor, [switch]$NoNewline) [void]$calls.Add([pscustomobject]@{ Text = "$Object"; Color = "$ForegroundColor" }) }
         Enable-PSWVirtualConsole -Width $Width
-        Show-PSWBanner -Version 'v4.2' -Tagline 'Tag'
+        Show-PSWBanner -Version 'v5.0' -Tagline 'Tag'
         $title = @($calls | Select-Object -First ($calls.Count - 1))
         @($title | ForEach-Object { $_.Color } | Sort-Object -Unique) | Should -Be @('Cyan', 'White')
         if ($Width -eq 60) { ($title | ForEach-Object { $_.Text.Trim() }) | Should -Be @('Power', 'Sweep') }
@@ -327,9 +327,9 @@ Describe 'Banner' {
     }
 
     It 'has a one-line header for redraws' {
-        Show-PSWHeader -Text 'PowerSweep v4.2'
+        Show-PSWHeader -Text 'PowerSweep v5.0'
         @(Get-PSWScreenLines).Count | Should -Be 1
-        Get-PSWScreenText | Should -Match ' PowerSweep v4\.2 '
+        Get-PSWScreenText | Should -Match ' PowerSweep v5\.0 '
     }
 
     It 'clears the screen only when interactive' {

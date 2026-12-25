@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    PowerSweep Lite 1.2 - quick look at what is on the network.
+    PowerSweep Lite 2.0 - quick look at what is on the network.
 .DESCRIPTION
     Finds the devices on an IPv4 range and shows name, MAC address and device type. No port scan,
     no exports: use powersweep.ps1 for those. Works from a menu, runs as a normal user, needs no
@@ -14,13 +14,16 @@
     Scan only networks you are allowed to scan.
 .NOTES
     Author:   Ulises Paiz
-    Version:  1.2 (Lite)
+    Version:  2.0 (Lite)
     Requires: Windows PowerShell 5.1 or PowerShell 7
     License:  MIT
     Project:  https://github.com/Coach40oz/PowerSweep
 #>
 
 #requires -Version 5.1
+
+# One block, so that "irm ... | iex" leaves none of these functions behind in your session.
+& {
 
 #region PowerSweep.Core
 # Shared by powersweep.ps1 and PowerSweeplite.ps1. Keep this region identical in both files (tests/Static.Tests.ps1 checks it).
@@ -509,6 +512,8 @@ function Resolve-PSWScanRange {
         }
     }
 
+    # An end that is only the last number: 192.168.1.10-50.
+    if (($to -match '\A[0-9]{1,3}\z') -and ($null -ne (ConvertTo-PSWIPNumber -Address $from))) { $to = $from.Substring(0, $from.LastIndexOf('.') + 1) + $to }
     foreach ($text in $from, $to) {
         if ($null -eq (ConvertTo-PSWIPNumber -Address $text)) { $result.Error = "'$text' is not a valid IPv4 address."; return $result }
     }
@@ -773,7 +778,7 @@ function Get-PSWDeviceType {
     $rules = @(
         @('WinPC', '^(?:desktop|laptop)-[a-z0-9]{7,8}$'),       # Windows 10/11 default names
         @('WinServer', '^win-[a-z0-9]{11}$'),                   # Windows Server default name
-        @('Server', 'server|srv'),
+        @('Server', '(?<!ob|pre)server|srv'),
         @('PC', "$b(?:pc|ws|wks|wkstn|workstation|desktop|laptop|lt|nb|notebook|thinkpad|thinkcentre|latitude|optiplex|elitebook|probook|surface)$e"),
         @('Printer', "printer|laserjet|officejet|deskjet|$b(?:epson|canon|brother|lexmark|ricoh|kyocera|xerox|zebra|zbr|dymo|mfp|mfc|plotter)$e"),
         @('Printer', '^(?:npi[0-9a-f]{6}|hp[0-9a-f]{6}(?:[0-9a-f]{6})?|br[nw][0-9a-f]{12}|epson[0-9a-f]{6}|rnp[0-9a-f]{6,12}|xrx[0-9a-f]{12}|km[0-9a-f]{6}|et[0-9a-f]{12})$'),
@@ -1041,6 +1046,8 @@ function Update-PSWNeighborSample {
     $startedMs = $Scan.Clock.ElapsedMilliseconds
     $table = Get-PSWNeighborTable
     $sample.Resolving = 0; $sample.Verifying = 0
+    # Entries without a state come from "arp -a", which cannot tell a device that is there from one that was there.
+    $sample.ArpOnly = (($table.Count -gt 0) -and (@($table.Values | Where-Object { $_.State -ne 'Unknown' }).Count -eq 0))
     foreach ($ip in @($table.Keys)) {
         $number = ConvertTo-PSWIPNumber -Address $ip
         if (($null -eq $number) -or ($number -lt $Scan.First) -or ($number -gt $Scan.Last)) { continue }
@@ -1064,6 +1071,7 @@ function Add-PSWQuietHost {
     foreach ($ip in $Scan.Self.Keys) {
         if (-not $Scan.Hosts.ContainsKey($ip)) { Add-PSWFoundHost -Scan $Scan -Address $ip -ResponseTime 'This PC' -Method 'Local' }
     }
+    if ($Final -and $Scan.Neighbors.ArpOnly) { [void]$Scan.Notes.Add('Get-NetNeighbor does not work on this PC: devices that block ping are not listed.') }
     $byMac = @{}
     foreach ($ip in $Scan.Neighbors.Verified.Keys) {
         if ($Scan.Hosts.ContainsKey($ip) -and ($Scan.Hosts[$ip].Method -ne 'ARP')) { continue }
@@ -1122,7 +1130,7 @@ function Invoke-PSWDiscovery {
         ShowQueue = New-Object System.Collections.Queue      # addresses in the order they were found ...
         Unshown   = @{}                                      # ... and when, until their "Found" line is printed
         NextTickMs = [long]0                                 # when to look at Esc and draw the progress line again
-        Neighbors = @{ MAC = @{}; Verified = @{}; Resolving = 0; Verifying = 0; Reads = 0; EndedMs = [long]0; DurationMs = [long]0 }
+        Neighbors = @{ MAC = @{}; Verified = @{}; Resolving = 0; Verifying = 0; Reads = 0; ArpOnly = $false; EndedMs = [long]0; DurationMs = [long]0 }
     }
     $neighbors = $scan.Neighbors
     $gateway = ''
@@ -1255,7 +1263,9 @@ function Invoke-PSWDiscovery {
                 if (($now - $sweepEndMs) -ge 15000) { [void]$scan.Notes.Add("$openNames host names were not looked up: the name server answers too slowly."); break }
             }
         }
-        Add-PSWQuietHost -Scan $scan -Final                  # after Esc, too: what is already certain is kept
+        # After Esc, too: what is already certain is kept, and one more look tells the MAC addresses of what was found.
+        if ($cancelled -and ($onLink -gt 0)) { Update-PSWNeighborSample -Scan $scan }
+        Add-PSWQuietHost -Scan $scan -Final
         while ($scan.ShowQueue.Count -gt 0) { Show-PSWFoundHost -Scan $scan -Address $scan.ShowQueue.Dequeue() }
         if (-not ($Quiet -or $cancelled)) { Write-PSWScanProgress -View $view }    # the last phase ends at 100%, too
     }
@@ -1509,7 +1519,7 @@ function Start-PowerSweepLite {
         return
     }
     $state = @{
-        Version     = 'LITE v1.2'
+        Version     = 'LITE v2.0'
         Settings    = @{ StartIP = ''; EndIP = ''; Timeout = 300; ThreadCount = 128 }
         NetworkInfo = $null
         ReportShown = $false                                 # a report is on the screen: never clear it
@@ -1562,3 +1572,5 @@ function Start-PowerSweepLite {
 #endregion PowerSweep.LiteApp
 
 Start-PowerSweepLite
+
+}

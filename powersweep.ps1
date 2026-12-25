@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    PowerSweep 4.2 - network discovery for Windows admins, in one script.
+    PowerSweep 5.0 - network discovery for Windows admins, in one script.
 .DESCRIPTION
     Finds the devices on an IPv4 range and shows name, MAC address, device type, open ports and
     shares. Points out risky services, exports CSV and JSON, and compares scans over time.
@@ -14,13 +14,16 @@
     Scan only networks you are allowed to scan.
 .NOTES
     Author:   Ulises Paiz
-    Version:  4.2
+    Version:  5.0
     Requires: Windows PowerShell 5.1 or PowerShell 7
     License:  MIT
     Project:  https://github.com/Coach40oz/PowerSweep
 #>
 
 #requires -Version 5.1
+
+# One block, so that "irm ... | iex" leaves none of these functions behind in your session.
+& {
 
 #region PowerSweep.Core
 # Shared by powersweep.ps1 and PowerSweeplite.ps1. Keep this region identical in both files (tests/Static.Tests.ps1 checks it).
@@ -509,6 +512,8 @@ function Resolve-PSWScanRange {
         }
     }
 
+    # An end that is only the last number: 192.168.1.10-50.
+    if (($to -match '\A[0-9]{1,3}\z') -and ($null -ne (ConvertTo-PSWIPNumber -Address $from))) { $to = $from.Substring(0, $from.LastIndexOf('.') + 1) + $to }
     foreach ($text in $from, $to) {
         if ($null -eq (ConvertTo-PSWIPNumber -Address $text)) { $result.Error = "'$text' is not a valid IPv4 address."; return $result }
     }
@@ -773,7 +778,7 @@ function Get-PSWDeviceType {
     $rules = @(
         @('WinPC', '^(?:desktop|laptop)-[a-z0-9]{7,8}$'),       # Windows 10/11 default names
         @('WinServer', '^win-[a-z0-9]{11}$'),                   # Windows Server default name
-        @('Server', 'server|srv'),
+        @('Server', '(?<!ob|pre)server|srv'),
         @('PC', "$b(?:pc|ws|wks|wkstn|workstation|desktop|laptop|lt|nb|notebook|thinkpad|thinkcentre|latitude|optiplex|elitebook|probook|surface)$e"),
         @('Printer', "printer|laserjet|officejet|deskjet|$b(?:epson|canon|brother|lexmark|ricoh|kyocera|xerox|zebra|zbr|dymo|mfp|mfc|plotter)$e"),
         @('Printer', '^(?:npi[0-9a-f]{6}|hp[0-9a-f]{6}(?:[0-9a-f]{6})?|br[nw][0-9a-f]{12}|epson[0-9a-f]{6}|rnp[0-9a-f]{6,12}|xrx[0-9a-f]{12}|km[0-9a-f]{6}|et[0-9a-f]{12})$'),
@@ -1041,6 +1046,8 @@ function Update-PSWNeighborSample {
     $startedMs = $Scan.Clock.ElapsedMilliseconds
     $table = Get-PSWNeighborTable
     $sample.Resolving = 0; $sample.Verifying = 0
+    # Entries without a state come from "arp -a", which cannot tell a device that is there from one that was there.
+    $sample.ArpOnly = (($table.Count -gt 0) -and (@($table.Values | Where-Object { $_.State -ne 'Unknown' }).Count -eq 0))
     foreach ($ip in @($table.Keys)) {
         $number = ConvertTo-PSWIPNumber -Address $ip
         if (($null -eq $number) -or ($number -lt $Scan.First) -or ($number -gt $Scan.Last)) { continue }
@@ -1064,6 +1071,7 @@ function Add-PSWQuietHost {
     foreach ($ip in $Scan.Self.Keys) {
         if (-not $Scan.Hosts.ContainsKey($ip)) { Add-PSWFoundHost -Scan $Scan -Address $ip -ResponseTime 'This PC' -Method 'Local' }
     }
+    if ($Final -and $Scan.Neighbors.ArpOnly) { [void]$Scan.Notes.Add('Get-NetNeighbor does not work on this PC: devices that block ping are not listed.') }
     $byMac = @{}
     foreach ($ip in $Scan.Neighbors.Verified.Keys) {
         if ($Scan.Hosts.ContainsKey($ip) -and ($Scan.Hosts[$ip].Method -ne 'ARP')) { continue }
@@ -1122,7 +1130,7 @@ function Invoke-PSWDiscovery {
         ShowQueue = New-Object System.Collections.Queue      # addresses in the order they were found ...
         Unshown   = @{}                                      # ... and when, until their "Found" line is printed
         NextTickMs = [long]0                                 # when to look at Esc and draw the progress line again
-        Neighbors = @{ MAC = @{}; Verified = @{}; Resolving = 0; Verifying = 0; Reads = 0; EndedMs = [long]0; DurationMs = [long]0 }
+        Neighbors = @{ MAC = @{}; Verified = @{}; Resolving = 0; Verifying = 0; Reads = 0; ArpOnly = $false; EndedMs = [long]0; DurationMs = [long]0 }
     }
     $neighbors = $scan.Neighbors
     $gateway = ''
@@ -1255,7 +1263,9 @@ function Invoke-PSWDiscovery {
                 if (($now - $sweepEndMs) -ge 15000) { [void]$scan.Notes.Add("$openNames host names were not looked up: the name server answers too slowly."); break }
             }
         }
-        Add-PSWQuietHost -Scan $scan -Final                  # after Esc, too: what is already certain is kept
+        # After Esc, too: what is already certain is kept, and one more look tells the MAC addresses of what was found.
+        if ($cancelled -and ($onLink -gt 0)) { Update-PSWNeighborSample -Scan $scan }
+        Add-PSWQuietHost -Scan $scan -Final
         while ($scan.ShowQueue.Count -gt 0) { Show-PSWFoundHost -Scan $scan -Address $scan.ShowQueue.Dequeue() }
         if (-not ($Quiet -or $cancelled)) { Write-PSWScanProgress -View $view }    # the last phase ends at 100%, too
     }
@@ -1480,6 +1490,7 @@ function Get-PSWTcpConnectResult {
 
 function Invoke-PSWPortScan {
     # Checks every port on every host and fills Ports and OpenPorts. Returns $true when Esc stopped it.
+    # A connect without any answer is tried once more with at least a second: the packet may have been lost, the link slow.
     param($Hosts, [int[]]$Ports, [int]$TimeoutMs, [int]$MaxConcurrency)
     $targets = @($Hosts | Where-Object { $null -ne $_ })
     $portList = @($Ports | Where-Object { $null -ne $_ })
@@ -1489,16 +1500,19 @@ function Invoke-PSWPortScan {
     $deadline = [math]::Max(200, [math]::Min(2000, $TimeoutMs))
     $pump = New-PSWPump -MaxConcurrency ([math]::Max(32, [math]::Min(256, 2 * $MaxConcurrency)))
     $next = @{}                                              # address -> index of its next port
+    $again = @{}                                             # address -> ports to try once more
     $open = @{}                                              # address -> open ports so far
     # Eight turns per host, dealt round robin. A connect uses up a turn and gives it back when it ends, so no host ever
     # sees more than eight at a time and all hosts advance together.
     $turns = New-Object System.Collections.Queue
     foreach ($target in $targets) {
         $next[$target.IPAddress] = 0
+        $again[$target.IPAddress] = New-Object System.Collections.Queue
         $open[$target.IPAddress] = New-Object System.Collections.ArrayList
     }
     for ($i = 0; $i -lt 8; $i++) { foreach ($target in $targets) { $turns.Enqueue($target.IPAddress) } }
 
+    $isSecond = @{}
     $done = [long]0
     $openCount = 0
     $nextTickMs = [long]0
@@ -1509,14 +1523,22 @@ function Invoke-PSWPortScan {
         while ($done -lt $total) {
             while (($turns.Count -gt 0) -and ($pump.InFlight.Count -lt $pump.Max)) {
                 $address = $turns.Dequeue()
-                if ($next[$address] -ge $portList.Count) { continue }
-                Add-PSWTicket -Pump $pump -Ticket (Start-PSWTcpConnect -Address $address -Port $portList[$next[$address]] -DeadlineMs $deadline)
-                $next[$address]++
+                if ($next[$address] -lt $portList.Count) {
+                    Add-PSWTicket -Pump $pump -Ticket (Start-PSWTcpConnect -Address $address -Port $portList[$next[$address]] -DeadlineMs $deadline)
+                    $next[$address]++
+                }
+                elseif ($again[$address].Count -gt 0) {
+                    $port = $again[$address].Dequeue()
+                    $isSecond["${address}:$port"] = $true
+                    Add-PSWTicket -Pump $pump -Ticket (Start-PSWTcpConnect -Address $address -Port $port -DeadlineMs ([math]::Max(1000, $deadline)))
+                }
             }
             $ready = @(Receive-PSWTicket -Pump $pump)
             foreach ($ticket in $ready) {
-                if (Get-PSWTcpConnectResult -Ticket $ticket) { [void]$open[$ticket.Address].Add($ticket.Port); $openCount++ }
+                $isOpen = Get-PSWTcpConnectResult -Ticket $ticket
                 $turns.Enqueue($ticket.Address)
+                if ($ticket.TimedOut -and (-not $isSecond.ContainsKey("$($ticket.Address):$($ticket.Port)"))) { $again[$ticket.Address].Enqueue($ticket.Port); continue }
+                if ($isOpen) { [void]$open[$ticket.Address].Add($ticket.Port); $openCount++ }
                 $done++
             }
             $now = $pump.Clock.ElapsedMilliseconds
@@ -1552,6 +1574,7 @@ function Start-PSWNetView {
         $info.UseShellExecute = $false
         $info.CreateNoWindow = $true
         $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true                  # nobody reads it, but it must not end up on the screen
         $process = [System.Diagnostics.Process]::Start($info)
         return (New-PSWTicket -Task $process.StandardOutput.ReadToEndAsync() -Address $Address -DeadlineMs $DeadlineMs -Resource $process)
     }
@@ -1639,13 +1662,12 @@ function Invoke-PSWShareScan {
 
 # ---------------------------------------------------------------- findings --------------------------------------------------
 
-function Get-PSWVulnerability {
-    # Checks the open ports and shares of each host against a short list of rules; returns the hosts with findings. PURE.
-    # A rule states what was seen from outside. It must not claim anything that was not checked, such as a missing patch.
-    param($Hosts, [int[]]$PortsScanned)
+function Get-PSWPortRule {
+    # The findings an open port leads to. A rule states what was seen from outside and must not claim anything that was
+    # not checked, such as a missing patch.
     $databaseAdvice = 'Restrict database access with firewall rules, use strong authentication'
     $databaseReferences = 'CIS Controls 4.5, NIST SP 800-53 SC-7'
-    $rules = @(
+    return @(
         @{ Port = 21; Severity = 'Medium'; Type = 'Insecure Protocol'; Description = 'FTP service detected (port 21). FTP transmits data in cleartext.'
             Recommendation = 'Replace with SFTP (port 22) or FTPS (port 990)'; References = 'NIST SP 800-52, PCI DSS 4.0 Req 4.2.1' }
         @{ Port = 23; Severity = 'High'; Type = 'Insecure Protocol'; Description = 'Telnet service detected (port 23). Telnet transmits credentials in cleartext.'
@@ -1671,14 +1693,34 @@ function Get-PSWVulnerability {
         @{ Port = 9100; Severity = 'Low'; Type = 'Printer Access'; Description = 'Printer port (9100) directly accessible.'
             Recommendation = 'Restrict printer port access to authorized systems only.'; References = 'CIS Controls 12, NIST SP 800-53 AC-3' }
     )
+}
+
+function Get-PSWUncheckedPort {
+    # Ports with a rule that these scanned ports do not allow to judge. PURE.
+    param([int[]]$PortsScanned)
+    # "HTTP without HTTPS" can only be said when port 443 was looked at.
+    return @(Get-PSWPortRule | ForEach-Object { $_.Port } | Where-Object { ($PortsScanned -notcontains $_) -or (($_ -eq 80) -and ($PortsScanned -notcontains 443)) } | Sort-Object)
+}
+
+function Get-PSWNotAssessedReason {
+    # Why these scanned ports allow no verdict at all; '' when at least one port rule could be checked. PURE.
+    param([int[]]$PortsScanned)
+    if (@($PortsScanned | Where-Object { $null -ne $_ }).Count -eq 0) { return 'port scanning is off' }
+    if (@(Get-PSWUncheckedPort -PortsScanned $PortsScanned).Count -eq @(Get-PSWPortRule).Count) { return 'none of the scanned ports belongs to this check' }
+    return ''
+}
+
+function Get-PSWVulnerability {
+    # Checks the open ports and shares of each host against the rules; returns the hosts with findings. PURE.
+    param($Hosts, [int[]]$PortsScanned)
+    $unchecked = @(Get-PSWUncheckedPort -PortsScanned $PortsScanned)
+    $rules = @(Get-PSWPortRule)
     $highRiskPorts = @(21, 23, 3389, 5900, 1433, 3306)
 
     foreach ($target in $Hosts) {
         $matching = New-Object System.Collections.ArrayList
         foreach ($rule in $rules) {
-            if ($target.Ports -notcontains $rule.Port) { continue }
-            # "Without HTTPS" can only be said when port 443 was looked at.
-            if (($rule.Port -eq 80) -and (($PortsScanned -notcontains 443) -or ($target.Ports -contains 443))) { continue }
+            if (($target.Ports -notcontains $rule.Port) -or (($rule.Port -eq 80) -and (($unchecked -contains 80) -or ($target.Ports -contains 443)))) { continue }
             [void]$matching.Add($rule)
         }
         # Every domain controller shares NETLOGON and SYSVOL, by design.
@@ -1767,12 +1809,17 @@ function Show-PSWVulnerabilityReport {
         }
     }
 
-    $noPorts = (@($PortsScanned | Where-Object { $null -ne $_ }).Count -eq 0)
+    $reason = Get-PSWNotAssessedReason -PortsScanned $PortsScanned
+    $unchecked = @(Get-PSWUncheckedPort -PortsScanned $PortsScanned)
     $heading = Format-PSWFindingCount -Vulnerabilities $Vulnerabilities -HostCount $HostCount
-    if ($noPorts -and ($groups.Count -eq 0)) { $heading = 'not assessed' }           # 'none' would sound like an all-clear
+    if ($reason -and ($groups.Count -eq 0)) { $heading = 'not assessed' }           # 'none' would sound like an all-clear
     Show-PSWHeader -Text "FINDINGS: $heading"
-    if ($noPorts) { Write-PSWReportLine -Text 'Open ports: not assessed (port scanning is off)' -Color 'Yellow' }
-    elseif ($groups.Count -eq 0) { Write-PSWReportLine -Text 'This basic check does not replace a professional security audit.' }
+    if ($reason) { Write-PSWReportLine -Text "Open ports: not assessed ($reason)" -Color 'Yellow' }
+    elseif ($unchecked.Count -gt 0) {
+        $all = @(Get-PSWPortRule).Count
+        Write-PSWReportLine -Text ('{0} of {1} port checks done, not checked: {2}' -f ($all - $unchecked.Count), $all, ($unchecked -join ', '))
+    }
+    if (-not $reason -and ($groups.Count -eq 0)) { Write-PSWReportLine -Text 'This basic check does not replace a professional security audit.' }
 
     $colors = @{ High = 'Red'; Medium = 'Yellow'; Low = 'Cyan' }
     $rank = @{ High = 0; Medium = 1; Low = 2 }
@@ -1809,6 +1856,7 @@ function Show-PSWScanSummary {
         if ($services.Count -gt 0) { $rows += @(Join-PSWItem -Label 'Services  ' -Items @($services | ForEach-Object { '{0} ({1}): {2}' -f (Get-PSWServiceName -Port $_.Name), $_.Name, $_.Count }) -Width $width) }
         $items = @('any open port: ' + @($list | Where-Object { @($_.Ports).Count -gt 0 }).Count)
         foreach ($category in @(@{ Text = 'FTP/Telnet'; Ports = @(21, 23) }, @{ Text = 'remote access'; Ports = @(22, 3389, 5900, 5985, 5986) }, @{ Text = 'databases'; Ports = @(1433, 1521, 3306, 5432, 6379, 27017) })) {
+            if (@($category.Ports | Where-Object { $PortsScanned -contains $_ }).Count -eq 0) { continue }      # nobody looked
             $items += '{0}: {1}' -f $category.Text, @($list | Where-Object { @($_.Ports | Where-Object { $category.Ports -contains $_ }).Count -gt 0 }).Count
         }
         $rows += @(Join-PSWItem -Label 'Exposed   ' -Items ($items + $shareText) -Width $width)
@@ -1817,9 +1865,13 @@ function Show-PSWScanSummary {
     foreach ($row in $rows) { Write-PSWReportLine -Text $row }
 
     $hasFindings = (@($Vulnerabilities | Where-Object { $null -ne $_ }).Count -gt 0)
-    if ($noPorts -and (-not $hasFindings) -and (-not $NotAssessed)) { $NotAssessed = 'port scanning is off' }
+    if ((-not $hasFindings) -and (-not $NotAssessed)) { $NotAssessed = Get-PSWNotAssessedReason -PortsScanned $PortsScanned }
     if ($NotAssessed) { Write-PSWReportLine -Text "Findings  not assessed ($NotAssessed)" -Color 'Yellow'; return }
-    Write-PSWReportLine -Text ('Findings  ' + (Format-PSWFindingCount -Vulnerabilities $Vulnerabilities -HostCount $list.Count))
+    $text = 'Findings  ' + (Format-PSWFindingCount -Vulnerabilities $Vulnerabilities -HostCount $list.Count)
+    $unchecked = @(Get-PSWUncheckedPort -PortsScanned $PortsScanned).Count
+    $all = @(Get-PSWPortRule).Count
+    if ($unchecked -gt 0) { $text += ', {0} of {1} port checks done' -f ($all - $unchecked), $all }
+    Write-PSWReportLine -Text $text
     # The high ones again, one line each: their details are screens away by now.
     $high = @(foreach ($entry in $Vulnerabilities) {
             foreach ($item in $entry.Vulnerabilities) {
@@ -1944,8 +1996,9 @@ function Export-PSWCsv {
 
 function Export-PSWJson {
     # Writes the scan report (hosts, findings, scan parameters) to a JSON file and returns its path.
-    # Settings supplies StartIP and EndIP and must be those of the scan being saved.
-    param($Hosts, $Vulnerabilities, $Settings, [int[]]$PortsScanned, [string]$Folder, [bool]$Completed = $true)
+    # Settings supplies StartIP and EndIP and must be those of the scan being saved. VulnerabilityCheck and ShareScan say
+    # whether that was looked at: without them a reader could take an empty list for an all-clear.
+    param($Hosts, $Vulnerabilities, $Settings, [int[]]$PortsScanned, [string]$Folder, [bool]$Completed = $true, [bool]$VulnerabilityCheck = $true, [bool]$ShareScan = $false)
     # Every list is rebuilt as a plain array: one element must stay a list, and Windows PowerShell 5.1 writes an array that
     # went through the pipeline as {"value": [...], "Count": n}.
     $rows = [object[]]@(ConvertTo-PSWExportRow -Hosts $Hosts)
@@ -1953,17 +2006,21 @@ function Export-PSWJson {
             [ordered]@{ IPAddress = $entry.IPAddress; Hostname = $entry.Hostname; DeviceType = $entry.DeviceType; Vulnerabilities = [object[]]@($entry.Vulnerabilities) }
         })
     $ports = [int[]]@($PortsScanned | Where-Object { $null -ne $_ })
+    $foundCount = $null
+    if ($VulnerabilityCheck) { $foundCount = $found.Count }
     $report = [ordered]@{
         ScanMetadata    = [ordered]@{
             ScanDate             = [datetime]::Now.ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
             Tool                 = 'PowerSweep'
-            Version              = '4.2'
+            Version              = '5.0'
             TotalHosts           = $rows.Count
-            VulnerabilitiesFound = $found.Count              # hosts with findings, as in v4.1
+            VulnerabilityCheck   = $VulnerabilityCheck
+            VulnerabilitiesFound = $foundCount               # hosts with findings, as in v4.1; null when not checked
             StartIP              = [string]$Settings.StartIP
             EndIP                = [string]$Settings.EndIP
             PortScan             = ($ports.Count -gt 0)
             PortsScanned         = $ports
+            ShareScan            = $ShareScan
             Completed            = $Completed
         }
         Hosts           = $rows
@@ -1996,8 +2053,17 @@ function Read-PSWJsonFile {
     catch { throw "$file is not valid JSON." }
 }
 
+function Get-PSWNewestReport {
+    # Newest JSON report in the export folder that is not one of Except; '' when there is none. The names sort by time.
+    param([string]$Folder, [string[]]$Except)
+    try { $files = @(Get-ChildItem -LiteralPath (Resolve-PSWExportFolder -Path $Folder) -Filter 'PowerSweep_*.json' -ErrorAction Stop | Sort-Object -Property Name -Descending) }
+    catch { return '' }
+    foreach ($file in $files) { if ($Except -notcontains $file.FullName) { return $file.FullName } }
+    return ''
+}
+
 function Import-PSWScanReport {
-    # Reads a saved JSON report (v4.1 or v4.2) into the shape of a finished scan, or throws a readable message.
+    # Reads a saved JSON report (v4.1 or v5.0) into the shape of a finished scan, or throws a readable message.
     param([string]$Path)
     $json = Read-PSWJsonFile -Path $Path
     if (($null -eq $json) -or ($null -eq $json.PSObject.Properties['Hosts'])) { throw "$Path is not a PowerSweep scan report." }
@@ -2027,12 +2093,15 @@ function Import-PSWScanReport {
     $range = Resolve-PSWScanRange -Start ([string](Get-PSWMember -InputObject $meta -Name 'StartIP')) -End ([string](Get-PSWMember -InputObject $meta -Name 'EndIP'))
     $portScan = Get-PSWMember -InputObject $meta -Name 'PortScan'
     if ($portScan -isnot [bool]) { $portScan = (@($hosts | Where-Object { $_.OpenPorts }).Count -gt 0) }
+    $shareScan = Get-PSWMember -InputObject $meta -Name 'ShareScan'
+    if ($shareScan -isnot [bool]) { $shareScan = $null }     # v4.1 did not say
     return [pscustomobject]@{
         Hosts        = $hosts
         StartIP      = $range.StartIP
         EndIP        = $range.EndIP
         PortScan     = $portScan
         PortsScanned = (ConvertTo-PSWPortList -Text (@(Get-PSWMember -InputObject $meta -Name 'PortsScanned') -join ',')).Ports
+        ShareScan    = $shareScan
         Completed    = ((Get-PSWMember -InputObject $meta -Name 'Completed') -ne $false)
     }
 }
@@ -2050,7 +2119,7 @@ function Format-PSWSetChange {
 
 function Compare-PSWScan {
     # Differences between two scans, limited to what both of them looked at. PURE.
-    # The device type is not compared: it is derived from name and ports, and its names changed in v4.2.
+    # The device type is not compared: it is derived from name and ports, and its names changed in v5.0.
     param($Previous, $Current)
     $notes = New-Object System.Collections.ArrayList
     $common = $null                                          # ports both scans checked; $null = no limit known
@@ -2070,6 +2139,9 @@ function Compare-PSWScan {
         }
     }
     else { [void]$notes.Add('Open ports are not compared: at least one of the scans has no port data.') }
+    $compareShares = ($Previous.ShareScan -and $Current.ShareScan)
+    if (($Previous.ShareScan -eq $false) -or ($Current.ShareScan -eq $false)) { [void]$notes.Add('Shares are not compared: at least one of the scans did not look for them.') }
+    elseif (-not $compareShares) { [void]$notes.Add('The saved scan does not say whether it looked for shares; only hosts with shares in both scans are compared.') }
     if ((Get-PSWMember -InputObject $Previous -Name 'Completed') -eq $false) { [void]$notes.Add('The saved scan was stopped early, so some hosts and ports may only look new.') }
     if ((Get-PSWMember -InputObject $Current -Name 'Completed') -eq $false) { [void]$notes.Add('The current scan was stopped early, so some hosts and ports may only look removed.') }
 
@@ -2111,8 +2183,8 @@ function Compare-PSWScan {
             $text = Format-PSWSetChange -Old $oldPorts -New $newPorts -AddedWord 'opened' -RemovedWord 'closed'
             if ($text) { $changes += "Ports: $text" }
         }
-        if ($before.Shares -and $now.Shares) {
-            $text = Format-PSWSetChange -Old ($before.Shares -split ', ') -New ($now.Shares -split ', ') -AddedWord 'added' -RemovedWord 'removed'
+        if ($compareShares -or ($before.Shares -and $now.Shares)) {
+            $text = Format-PSWSetChange -Old @($before.Shares -split ', ' -ne '') -New @($now.Shares -split ', ' -ne '') -AddedWord 'added' -RemovedWord 'removed'
             if ($text) { $changes += "Shares: $text" }
         }
         if (($before.MAC -ne 'Unknown') -and ($now.MAC -ne 'Unknown') -and ($before.MAC -ne $now.MAC)) {
@@ -2246,7 +2318,7 @@ function Read-PSWConfig {
     }
     $value = Get-PSWMember -InputObject $json -Name 'ExportPath'
     if ($null -ne $value) {
-        # v4.1 stored a file name here, v4.2 a folder.
+        # v4.1 stored a file name here, v5.0 a folder.
         $settings['ExportPath'] = [string]$value
         if ("$value" -match '\.(csv|json)$') {
             try { $settings['ExportPath'] = [string][System.IO.Path]::GetDirectoryName("$value") } catch { $settings['ExportPath'] = '' }
@@ -2334,7 +2406,7 @@ function Show-PSWHelp {
         'Another network  2, then 10.0.0.0/24 or 10.0.0.5-10.0.0.90. N goes back.'
         'Only who is on   1, then Quick: no ports, no shares, fastest.'
         'Keep results     E or J saves every scan. Both off: it asks after each one.'
-        'What changed     Scan with J on. Later: scan, C, path of that JSON file.'
+        'What changed     Scan with J on. Later: scan again, then C and Enter.'
         'Device missing   It may block ping. Raise the timeout (3) and scan again.'
         '                 Outside your own network such devices cannot be found.'
         'Vulnerabilities  Judged from open ports and shares. Check before you act.'
@@ -2469,7 +2541,7 @@ function Switch-PSWExport {
     param([hashtable]$State, [string]$Name, [string]$Format)
     $isOn = -not $State.Settings[$Name]
     $State.Settings[$Name] = $isOn
-    if ($isOn -and $State.LastScan -and (Read-PSWYesNo -Prompt ('Save the last scan ({0}) now?' -f (Format-PSWCount -Count @($State.LastScan.Hosts).Count -Noun 'host')))) {
+    if ($isOn -and $State.LastScan -and (Read-PSWYesNo -Default $true -Prompt ('Save the last scan ({0}) now?' -f (Format-PSWCount -Count @($State.LastScan.Hosts).Count -Noun 'host')))) {
         Save-PSWLastScan -State $State -Formats $Format
     }
     $State.Status = 'Save every scan as {0}: {1}' -f $Format, @('off', 'ON')[[int]$isOn]
@@ -2486,6 +2558,12 @@ function Save-PSWSettingsFile {
         $path = $answer
         if (-not $answer) { $path = $default }
         try {
+            $file = Resolve-PSWPath -Path $path
+            if ([System.IO.File]::Exists($file)) {
+                $isOurs = $false
+                try { $isOurs = ($null -ne (Read-PSWConfig -Path $file)) } catch { $isOurs = $false }
+                if ((-not $isOurs) -and (-not (Read-PSWYesNo -Prompt "$file is not a PowerSweep settings file. Replace it?"))) { return }
+            }
             Save-PSWConfig -Settings $State.Settings -Path $path
             $State.Status = 'Settings saved: ' + (Resolve-PSWPath -Path $path)
             return
@@ -2519,6 +2597,7 @@ function Read-PSWSettingsFile {
                 $info = $State.NetworkInfo
                 if (($null -ne $info) -and (($settings.StartIP -ne $info.FirstIP) -or ($settings.EndIP -ne $info.LastIP))) { $State.Status += ' (N = your local network)' }
             }
+            if ($config.Settings['ExportPath']) { $State.Status += '. Exports go to: ' + $settings.ExportPath }
             return
         }
         catch { $problem = $_.Exception.Message }
@@ -2577,7 +2656,8 @@ function Invoke-PSWScan {
         }
     }
     if ($settings.DiscoverShares -and (-not $result.Cancelled)) {
-        $result.Cancelled = Invoke-PSWShareScan -Hosts $result.Hosts -PortsWereScanned ($ports.Count -gt 0)
+        # Without port 445 among the scanned ones nothing is known about file sharing: ask every host.
+        $result.Cancelled = Invoke-PSWShareScan -Hosts $result.Hosts -PortsWereScanned ($ports -contains 445)
         if ($result.Cancelled) { $notes += 'Share scan stopped early - shares are incomplete' }
     }
     foreach ($record in $result.Hosts) {                     # open ports say more about a device than its name
@@ -2587,7 +2667,7 @@ function Invoke-PSWScan {
     if (-not $settings.VulnerabilityScan) { $notAssessed = 'the check is off' }
     elseif (-not $notAssessed) {
         $findings = @(Get-PSWVulnerability -Hosts $result.Hosts -PortsScanned $ports)
-        if (($ports.Count -eq 0) -and ($findings.Count -eq 0)) { $notAssessed = 'port scanning is off' }
+        if ($findings.Count -eq 0) { $notAssessed = Get-PSWNotAssessedReason -PortsScanned $ports }
     }
 
     $report = @{
@@ -2598,7 +2678,8 @@ function Invoke-PSWScan {
     # The same members as a saved report, so that both can be compared, plus what F needs to print the report again.
     $State.LastScan = [pscustomobject]@{
         Hosts = $result.Hosts; StartIP = $range.StartIP; EndIP = $range.EndIP; PortScan = ($ports.Count -gt 0); PortsScanned = $ports
-        Completed = (-not $result.Cancelled); Vulnerabilities = $findings; Report = $report
+        Completed = (-not $result.Cancelled); Vulnerabilities = $findings; Report = $report; Files = @()
+        VulnerabilityCheck = (-not $notAssessed); ShareScan = ($settings.DiscoverShares -and (-not $result.Cancelled) -and (Test-PSWWindows))
     }
 
     $formats = @()
@@ -2620,9 +2701,10 @@ function Save-PSWLastScan {
             foreach ($format in $Formats) {
                 if ($saved -contains $format) { continue }
                 if ($format -eq 'CSV') { $path = Export-PSWCsv -Hosts $scan.Hosts -Folder $folder }
-                else { $path = Export-PSWJson -Hosts $scan.Hosts -Vulnerabilities $scan.Vulnerabilities -Settings $scan -PortsScanned $scan.PortsScanned -Folder $folder -Completed $scan.Completed }
+                else { $path = Export-PSWJson -Hosts $scan.Hosts -Vulnerabilities $scan.Vulnerabilities -Settings $scan -PortsScanned $scan.PortsScanned -Folder $folder -Completed $scan.Completed -VulnerabilityCheck $scan.VulnerabilityCheck -ShareScan $scan.ShareScan }
                 $saved += $format
-                Write-PSWReportLine -Text "Saved: $path" -Color 'Green'
+                $scan.Files += $path
+                Write-PSWSegment -Text "Saved: $path" -Color 'Green'            # in one piece, so it can be copied
             }
             return
         }
@@ -2682,9 +2764,17 @@ function Compare-PSWLastScan {
     if (-not $State.LastScan) { $State.Warnings = @('No scan results yet - press S first'); $State.Redraw = $false; return }
     if (-not $State.LastScan.Completed) { $State.Warnings = @('The last scan was stopped early - run a complete scan before comparing.'); return }
     $State.Status = 'Comparison cancelled'
+    $folder = $State.Settings.ExportPath
+    $newest = Get-PSWNewestReport -Folder $folder -Except $State.LastScan.Files
+    $prompt = 'Path of a saved JSON report (Enter = cancel)'
+    if ($newest) { $prompt = 'Saved JSON report (Enter = {0}, N = cancel)' -f [System.IO.Path]::GetFileName($newest) }
     for ($try = 1; $try -le 3; $try++) {
-        $answer = Read-PSWLine -Prompt 'Path of a saved JSON report (Enter = cancel)'
+        $answer = Read-PSWLine -Prompt $prompt
+        if (($null -eq $answer) -or ($answer -eq 'N')) { return }
+        if (-not $answer) { $answer = $newest }
         if (-not $answer) { return }
+        # A name without a folder: the export folder is where the reports are.
+        if (($answer -notmatch '[\\/:]') -and (-not (Test-Path -LiteralPath $answer))) { try { $answer = Join-Path (Resolve-PSWExportFolder -Path $folder) $answer } catch { $null = $_ } }
         $saved = $null
         try { $saved = Import-PSWScanReport -Path $answer }
         catch { Write-PSWReportLine -Text $_.Exception.Message -Color 'Yellow'; continue }
@@ -2704,7 +2794,7 @@ function Start-PowerSweep {
         return
     }
     $state = @{
-        Version = 'v4.2'; NetworkInfo = $null; LastScan = $null
+        Version = 'v5.0'; NetworkInfo = $null; LastScan = $null
         ReportShown = $false                                 # from the first scan on the screen is never cleared again
         DropKeys = $true                                     # keys typed during the launch or a scan must not answer the next menu prompt
         Status = ''; Warnings = @(); Redraw = $true; ShowNetwork = $false; ShowHint = $false     # set by each action
@@ -2786,3 +2876,5 @@ function Start-PowerSweep {
 #endregion PowerSweep.App
 
 Start-PowerSweep
+
+}

@@ -44,6 +44,19 @@ function Get-PSWScriptAst {
     return $ast
 }
 
+function Get-PSWScriptBody {
+    # The script block of the "& { ... }" that a published script consists of; the script itself when it has none.
+    param([Parameter(Mandatory = $true)]$Ast)
+    $statements = @($Ast.EndBlock.Statements)
+    if (($statements.Count -eq 1) -and ($statements[0] -is [System.Management.Automation.Language.PipelineAst])) {
+        $command = $statements[0].PipelineElements[0]
+        if (($command -is [System.Management.Automation.Language.CommandAst]) -and ($command.CommandElements[0] -is [System.Management.Automation.Language.ScriptBlockExpressionAst])) {
+            return $command.CommandElements[0].ScriptBlock
+        }
+    }
+    return $Ast
+}
+
 function Get-PSWCoreRegionText {
     # Text of the shared core (between the region markers), used by the drift test.
     param([Parameter(Mandatory = $true)][ValidateSet('full', 'lite')][string]$Script)
@@ -103,7 +116,7 @@ function Get-PSWFunctionDefinition {
         $low = $open.Index
         $high = $close.Index
     }
-    foreach ($f in $ast.FindAll($isFunction, $false)) {
+    foreach ($f in (Get-PSWScriptBody -Ast $ast).FindAll($isFunction, $false)) {
         if ($f.Extent.StartOffset -gt $low -and $f.Extent.EndOffset -lt $high) {
             [void]$result.Add([pscustomobject]@{ Name = $f.Name; Text = $f.Extent.Text; StartLine = $f.Extent.StartLineNumber })
         }

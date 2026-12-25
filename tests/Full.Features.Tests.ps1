@@ -25,8 +25,8 @@ BeforeAll {
 
     function New-TestReport {
         # What Import-PSWScanReport returns and what the app keeps as the last scan.
-        param($Hosts = @(), [string]$StartIP = '', [string]$EndIP = '', [bool]$PortScan = $true, [int[]]$PortsScanned = @())
-        return [pscustomobject]@{ Hosts = @($Hosts); StartIP = $StartIP; EndIP = $EndIP; PortScan = $PortScan; PortsScanned = [int[]]@($PortsScanned); Completed = $true }
+        param($Hosts = @(), [string]$StartIP = '', [string]$EndIP = '', [bool]$PortScan = $true, [int[]]$PortsScanned = @(), $ShareScan = $true)
+        return [pscustomobject]@{ Hosts = @($Hosts); StartIP = $StartIP; EndIP = $EndIP; PortScan = $PortScan; PortsScanned = [int[]]@($PortsScanned); ShareScan = $ShareScan; Completed = $true }
     }
 
     function New-TestSettings {
@@ -213,10 +213,34 @@ Describe 'Port scan on a simulated network' {
             ($hosts[$i - 1].Ports -join ',') | Should -Be $expected
         }
         $hosts[3].OpenPorts | Should -Be '80 (HTTP), 1004 (Unknown)'
-        $fake.ConnectStarts | Should -Be (40 * 12)
+        $fake.ConnectStarts | Should -Be (40 * 12 + 390) -Because 'each of the 390 connects without any answer gets a second try'
         $fake.MaxInFlight | Should -BeLessOrEqual $Cap
         $fake.InFlight | Should -Be 0
         $global:PSWTest.Events[$global:PSWTest.Events.Count - 1] | Should -Match '^Scanning ports 480/480 50 open, \d+ s$'
+    }
+
+    It 'tries a port once more, with more time, when the first connect got no answer at all' {
+        # A lost packet or a slow link must not turn an open port into a closed one.
+        Enable-PSWVirtualConsole
+        $lossy = $override.Clone()
+        $lossy['Start-PSWTcpConnect'] = {
+            param([string]$Address, [int]$Port, [int]$DeadlineMs)
+            $global:PSWTries += @("$Port/$DeadlineMs")
+            $delay = -1
+            if (($Port -eq 22) -or (($Port -eq 3389) -and (@($global:PSWTries | Where-Object { $_ -like '3389/*' }).Count -eq 2))) { $delay = 2 }
+            New-PSWTicket -Task ([System.Threading.Tasks.Task]::Delay($delay)) -DeadlineMs $DeadlineMs -Address $Address -Port $Port -Tag ($Port -eq 3389)
+        }
+        $lossy['Get-PSWTcpConnectResult'] = { param($Ticket) return ((-not $Ticket.TimedOut) -and $Ticket.Tag) }
+        . (Get-PSWFunctionBlock -Script full -Override $lossy)
+        $global:PSWTries = @()
+        try {
+            $target = New-TestHost -IP '10.0.0.1'
+            Invoke-PSWPortScan -Hosts @($target) -Ports @(22, 80, 3389) -TimeoutMs 200 -MaxConcurrency 128 | Should -BeFalse
+            ($target.Ports -join ',') | Should -Be '3389'
+            @($global:PSWTries | Sort-Object) | Should -Be @('22/200', '3389/1000', '3389/200', '80/1000', '80/200')
+            $global:PSWTest.Events[$global:PSWTest.Events.Count - 1] | Should -Match '^Scanning ports 3/3 1 open'
+        }
+        finally { Remove-Variable -Name PSWTries -Scope Global }
     }
 
     It 'never has more than 8 connects to one host in flight' {
@@ -349,6 +373,11 @@ Describe 'net view output' {
         $late.TimedOut = $true
         @(Get-PSWNetViewResult -Ticket $late).Count | Should -Be 0
         $late.Resource | Should -BeNullOrEmpty
+    }
+
+    It 'keeps the error text of the command off the screen' {
+        # "System error 5 has occurred." once per refusing server, in the middle of the progress line.
+        (Get-Command Start-PSWNetViewUnguarded).Definition | Should -Match 'RedirectStandardError = \$true'
     }
 
     It 'the real command is cleaned up (Windows) or reports why it cannot start (elsewhere)' {
@@ -556,9 +585,24 @@ Describe 'Vulnerability report' {
         $text | Should -Match 'not assessed \(port scanning is off\)'
     }
 
-    It 'says so when nothing was found' {
-        Show-PSWVulnerabilityReport -Vulnerabilities @() -HostCount 4 -PortsScanned @(80)
+    It 'says so when nothing was found, and how much was checked' {
+        $all = @((Get-PSWScanProfile -Name 'Security').CustomPorts)
+        Show-PSWVulnerabilityReport -Vulnerabilities @() -HostCount 4 -PortsScanned $all
         (Get-PSWScreenText) | Should -Match 'FINDINGS: none on 4 hosts'
+        (Get-PSWScreenText) | Should -Not -Match 'not checked'
+        Show-PSWVulnerabilityReport -Vulnerabilities @() -HostCount 4 -PortsScanned @(Get-PSWDefaultPort)
+        (Get-PSWScreenText) | Should -Match '10 of 15 port checks done, not checked: 1521, 5432, 5985, 6379, 27017'
+    }
+
+    It 'gives no all-clear when none of the scanned ports belongs to the check (<Ports>)' -ForEach @(@{ Ports = @(22, 443) }, @{ Ports = @(80) }) {
+        # Port 80 is judged together with 443, so 80 alone says nothing.
+        Get-PSWNotAssessedReason -PortsScanned $Ports | Should -Be 'none of the scanned ports belongs to this check'
+        Show-PSWVulnerabilityReport -Vulnerabilities @() -HostCount 4 -PortsScanned $Ports
+        Show-PSWScanSummary -Hosts @(New-TestHost -IP '192.168.1.1' -Ports 22) -PortsScanned $Ports -Vulnerabilities @() -NotAssessed ''
+        $text = Get-PSWScreenText
+        $text | Should -Match 'FINDINGS: not assessed'
+        $text | Should -Match 'Findings  not assessed \(none of the scanned ports'
+        $text | Should -Not -Match 'none on|databases'
     }
 
     It 'the count reads <Expected>' -ForEach @(
@@ -621,6 +665,15 @@ Describe 'Summary and service list' {
         Enable-PSWVirtualConsole
         Show-PSWScanSummary -Hosts @(New-TestHost -IP '192.168.1.1') -PortsScanned @() -Vulnerabilities @() -NotAssessed ''
         (Get-PSWScreenText) | Should -Match 'Findings  not assessed \(port scanning is off\)'
+    }
+
+    It 'counts only services that were looked for, and says how many checks were done' {
+        Enable-PSWVirtualConsole
+        Show-PSWScanSummary -Hosts @(New-TestHost -IP '192.168.1.1' -Ports 23) -PortsScanned @(22, 23) -Vulnerabilities @() -NotAssessed ''
+        $text = Get-PSWScreenText
+        $text | Should -Match 'FTP/Telnet: 1, remote access: 0'
+        $text | Should -Not -Match 'databases'
+        $text | Should -Match 'Findings  none on 1 host, 1 of 15 port checks done'
     }
 
     It 'does not print a shares count of 0, which can also mean that nobody looked' {
@@ -810,12 +863,26 @@ Describe 'Export' {
         (@($json.Hosts[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -Be 'IPAddress,Hostname,MAC,Status,ResponseTime,OpenPorts,DeviceType,Shares'
         $meta = $json.ScanMetadata
         $meta.Tool | Should -Be 'PowerSweep'
-        $meta.Version | Should -Be '4.2'
+        $meta.Version | Should -Be '5.0'
         $meta.StartIP | Should -Be '192.168.1.1'
         $meta.EndIP | Should -Be '192.168.1.254'
         $meta.Completed | Should -BeTrue
         $stopped = Export-PSWJson -Hosts $script:Hosts -Vulnerabilities $null -Settings (New-TestSettings) -PortsScanned @(23) -Folder $script:Folder -Completed $false
         (Import-PSWScanReport -Path $stopped).Completed | Should -BeExactly $false
+    }
+
+    It 'JSON says what was checked, and has no number where nothing was judged' {
+        $common = @{ Hosts = $script:Hosts; Vulnerabilities = @(); Settings = (New-TestSettings); PortsScanned = @(23); Folder = $script:Folder }
+        $file = Export-PSWJson @common -VulnerabilityCheck $false -ShareScan $false
+        [System.IO.File]::ReadAllText($file) | Should -Match '"VulnerabilitiesFound":\s*null'
+        $meta = ([System.IO.File]::ReadAllText($file) | ConvertFrom-Json).ScanMetadata
+        $meta.VulnerabilityCheck | Should -BeExactly $false
+        $meta.ShareScan | Should -BeExactly $false
+        (Import-PSWScanReport -Path $file).ShareScan | Should -BeExactly $false
+        $file = Export-PSWJson @common -VulnerabilityCheck $true -ShareScan $true
+        ([System.IO.File]::ReadAllText($file) | ConvertFrom-Json).ScanMetadata.VulnerabilitiesFound | Should -BeExactly 0
+        (Import-PSWScanReport -Path $file).ShareScan | Should -BeExactly $true
+        (Import-PSWScanReport -Path $script:CleanFile).ShareScan | Should -BeNullOrEmpty -Because 'v4.1 did not write it'
     }
 
     It 'JSON of 254 hosts stays below 200 KB' {
@@ -989,7 +1056,7 @@ Describe 'Compare' {
     It 'reports a different name or share list, and ignores unknown values' {
         $before = New-TestReport -Hosts @(
             (New-TestHost -IP '10.0.0.1' -MAC 'AA-BB-CC-00-00-01' -Name 'old' -Shares 'a, b')
-            (New-TestHost -IP '10.0.0.2' -MAC 'AA-BB-CC-00-00-02' -Name 'pc2' -Shares 'a')
+            (New-TestHost -IP '10.0.0.2' -MAC 'AA-BB-CC-00-00-02' -Name 'pc2')
             (New-TestHost -IP '10.0.0.3' -Name 'pc3.corp.local')
         )
         $after = New-TestReport -Hosts @(
@@ -1003,6 +1070,23 @@ Describe 'Compare' {
         $result.ChangedHosts[0].Changes | Should -Be @('Hostname: old -> new', 'Shares: added c; removed a', 'Different device? MAC was AA-BB-CC-00-00-01, now AA-BB-CC-00-00-11')
         @($result.MacChanges).Count | Should -Be 0 -Because 'the host is already listed as changed'
         $result.UnchangedCount | Should -Be 2
+    }
+
+    It 'reports shares that appeared or are gone when both scans looked for them' {
+        $before = New-TestReport -PortsScanned @(445) -Hosts @((New-TestHost -IP '10.0.0.1'), (New-TestHost -IP '10.0.0.2' -Shares 'Old'))
+        $after = New-TestReport -PortsScanned @(445) -Hosts @((New-TestHost -IP '10.0.0.1' -Shares 'Payroll'), (New-TestHost -IP '10.0.0.2'))
+        $result = Compare-PSWScan -Previous $before -Current $after
+        @($result.ChangedHosts | ForEach-Object { $_.Changes }) | Should -Be @('Shares: added Payroll', 'Shares: removed Old')
+        @($result.Notes).Count | Should -Be 0
+    }
+
+    It 'does not compare shares when a scan <Case>, and says so' -ForEach @(@{ Case = 'did not look for them'; Flag = $false }, @{ Case = 'does not say whether it looked'; Flag = $null }) {
+        $before = New-TestReport -ShareScan $Flag -PortsScanned @(445) -Hosts @(New-TestHost -IP '10.0.0.1')
+        $after = New-TestReport -PortsScanned @(445) -Hosts @(New-TestHost -IP '10.0.0.1' -Shares 'Payroll')
+        $result = Compare-PSWScan -Previous $before -Current $after
+        @($result.ChangedHosts).Count | Should -Be 0
+        @($result.Notes).Count | Should -Be 1
+        $result.Notes[0] | Should -Match '[Ss]hares'
     }
 
     It 'a different MAC alone is listed on its own and is not a changed host' {

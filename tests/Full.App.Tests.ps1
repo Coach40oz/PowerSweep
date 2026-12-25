@@ -92,7 +92,7 @@ BeforeAll {
         return @(Get-AfterInput $Number | Where-Object { $_ -and ($_ -notmatch '^[\u2500-\u257F]') })
     }
 
-    function Get-BannerCount { return (Get-LineCount -Pattern 'devices, ports, shares, risks +v4\.2$') }
+    function Get-BannerCount { return (Get-LineCount -Pattern 'devices, ports, shares, risks +v5\.0$') }
     function Get-ScanCount { return (Get-LineCount -Pattern '^\u2500\u2500 Scanning ') }
     function Get-ReportCount { return (Get-LineCount -Pattern '^Hosts found: ') }
 
@@ -207,7 +207,7 @@ Describe 'Full app' {
             try {
                 $global:AppTest.LaunchError = $LaunchError
                 if ($LaunchError) { { Invoke-App -Inputs $Inputs } | Should -Throw '*simulated launch failure*' } else { Invoke-App -Inputs $Inputs }
-                $global:AppTest.Titles[0] | Should -Be 'PowerSweep v4.2'
+                $global:AppTest.Titles[0] | Should -Be 'PowerSweep v5.0'
                 $Host.UI.RawUI.WindowTitle | Should -Be 'my own title'
             }
             finally { $Host.UI.RawUI.WindowTitle = $old }
@@ -332,7 +332,7 @@ Describe 'Full app' {
             Invoke-App -Inputs $_, 'Q'
             $text = @(Get-AfterInput 1) -join "`n"
             $text | Should -Match 'First scan +S, then Enter'
-            $text | Should -Match 'PowerSweep v4\.2 by Ulises Paiz, MIT license'
+            $text | Should -Match 'PowerSweep v5\.0 by Ulises Paiz, MIT license'
             $global:PSWTest.KeyWaits | Should -Be 1
             $global:PSWTest.ClearCount | Should -Be 2
             Get-BannerCount | Should -Be 1
@@ -343,7 +343,7 @@ Describe 'Full app' {
             @(Get-AfterInput 1).Count | Should -Be 0
             @(Get-AfterInput 2).Count | Should -Be 0
             $menu = @(Get-AfterInput 5) -join "`n"
-            $menu | Should -Match 'PowerSweep v4\.2 '
+            $menu | Should -Match 'PowerSweep v5\.0 '
             $menu | Should -Match 'F +Filter results +6 found'
             $menu | Should -Match 'C +Compare scans +to saved JSON'
             Get-BannerCount | Should -Be 1
@@ -607,6 +607,35 @@ Describe 'Full app' {
         }
     }
 
+    Context 'chosen ports' {
+        It 'asks every host for shares when port 445 was not among the scanned ones' {
+            Invoke-App -Inputs '4', '22,80', 'S', 'n', 'Q'
+            $global:PSWFakeNet.NetViewStarts | Should -Be 6
+            (Get-PSWScreenText) | Should -Match '\[High\] Open network shares detected - 1 host'
+        }
+
+        It 'does not give an all-clear for ports that say nothing about risks, on the screen or in the file' {
+            $folder = New-ExportFolder
+            Invoke-App -Inputs 'P', $folder, 'H', '4', '22', 'J', 'S', 'Q'
+            $text = @(Get-AfterInput 7) -join "`n"
+            $text | Should -Match 'Findings +not assessed \(none of the scanned ports belongs to this check\)'
+            $text | Should -Not -Match 'FINDINGS:|none on|databases'
+            $meta = (Get-Content -Raw -LiteralPath @(Get-ChildItem -LiteralPath $folder)[0].FullName | ConvertFrom-Json).ScanMetadata
+            $meta.VulnerabilitiesFound | Should -BeNullOrEmpty
+            $meta.VulnerabilityCheck | Should -BeExactly $false
+            $meta.ShareScan | Should -BeExactly $false
+        }
+
+        It 'writes into the file that shares and risks were checked' {
+            $folder = New-ExportFolder
+            Invoke-App -Inputs 'P', $folder, 'J', 'S', 'Q'
+            $meta = (Get-Content -Raw -LiteralPath @(Get-ChildItem -LiteralPath $folder)[0].FullName | ConvertFrom-Json).ScanMetadata
+            $meta.VulnerabilityCheck | Should -BeExactly $true
+            $meta.VulnerabilitiesFound | Should -BeGreaterThan 0
+            $meta.ShareScan | Should -BeExactly $true
+        }
+    }
+
     Context 'scan stopped with Esc' {
         It 'in the sweep: keeps what was found and skips the rest' {
             $global:AppTest.Esc = 'Sweep'
@@ -681,8 +710,8 @@ Describe 'Full app' {
 
         It 'turning on <Key> with results offers to save them, without another scan' -ForEach @(@{ Key = 'E'; Extension = '.csv' }, @{ Key = 'J'; Extension = '.json' }) {
             $folder = New-ExportFolder
-            Invoke-App -Inputs 'P', $folder, 'S', 'n', $Key, 'y', $Key, $Key, '', 'Q'
-            $global:PSWTest.Prompts[5] | Should -Be 'Save the last scan (6 hosts) now? (y/N)'
+            Invoke-App -Inputs 'P', $folder, 'S', 'n', $Key, 'y', $Key, $Key, 'n', 'Q'
+            $global:PSWTest.Prompts[5] | Should -Be 'Save the last scan (6 hosts) now? (Y/n)'
             $files = @(Get-ChildItem -LiteralPath $folder)
             $files.Count | Should -Be 1
             $files[0].Extension | Should -Be $Extension
@@ -690,6 +719,18 @@ Describe 'Full app' {
             ($outcome -join '') | Should -Match '^Saved: .*Save every scan as (CSV|JSON): ON$'
             @(Get-Outcome 7) -join '|' | Should -Match 'off$'
             Get-ScanCount | Should -Be 1
+        }
+
+        It 'saves with Enter when E is pressed because the hint line offers it' {
+            $folder = New-ExportFolder
+            Invoke-App -Inputs 'P', $folder, 'S', 'n', 'E', '', 'Q'
+            @(Get-ChildItem -LiteralPath $folder -Filter '*.csv').Count | Should -Be 1
+        }
+
+        It 'prints the path of a saved file in one piece, however narrow the window' {
+            $folder = Join-Path (New-ExportFolder) ('a long folder name ' * 5).Trim()
+            Invoke-App -Width 80 -Inputs 'P', $folder, 'J', 'S', 'Q'
+            Get-LineCount -Pattern ('^Saved: ' + [regex]::Escape(@(Get-ChildItem -LiteralPath $folder)[0].FullName) + '$') | Should -Be 1
         }
 
         It 'saves the range that was scanned, not the one entered since' {
@@ -765,6 +806,19 @@ Describe 'Full app' {
             (Get-PSWScreenText) | Should -Match 'Ports: opened 3389 \(RDP\)'
         }
 
+        It 'offers the newest saved report that is not the scan on the screen, and takes a bare file name' {
+            $folder = New-ExportFolder
+            Invoke-App -Inputs 'P', $folder, 'J', 'S', 'Q'
+            $written = @(Get-ChildItem -LiteralPath $folder)[0]
+            Rename-Item -LiteralPath $written.FullName -NewName 'PowerSweep_20260101_080000.json'
+            Copy-Item -LiteralPath (Join-Path $folder 'PowerSweep_20260101_080000.json') -Destination (Join-Path $folder 'PowerSweep_20250101_080000.json')
+            Disable-PSWVirtualConsole
+            Invoke-App -Inputs 'P', $folder, 'J', 'S', 'C', '', 'C', 'PowerSweep_20250101_080000.json', 'C', 'n', 'Q'
+            $global:PSWTest.Prompts[5] | Should -Be 'Saved JSON report (Enter = PowerSweep_20260101_080000.json, N = cancel)'
+            Get-LineCount -Pattern '^Compared with the saved scan: 0 new, 0 removed, 0 changed, 6 unchanged$' | Should -Be 2
+            (@(Get-Outcome 10) -join '|') | Should -Be 'Comparison cancelled'
+        }
+
         It 'compares with a v4.1 report without inventing changes' {
             $file = Join-Path $PSScriptRoot 'data/full-v41-clean-3hosts.json'
             $hosts = @{
@@ -780,10 +834,10 @@ Describe 'Full app' {
         It 'explains a missing file and one that is no report, and asks again' {
             $wrong = Join-Path $TestDrive 'wrong.json'
             Set-Content -LiteralPath $wrong -Value '{ "a": 1 }'
-            Invoke-App -Inputs 'S', 'n', 'C', (Join-Path $TestDrive 'nothing.json'), $wrong, '', 'Q'
-            (@(Get-Outcome 4) -join '') | Should -Match '^File not found: '
-            (@(Get-Outcome 5) -join ' ') | Should -Match 'is not a PowerSweep scan report'
-            (@(Get-Outcome 6) -join '|') | Should -Be 'Comparison cancelled'
+            Invoke-App -Inputs 'P', (New-ExportFolder), 'S', 'n', 'C', (Join-Path $TestDrive 'nothing.json'), $wrong, '', 'Q'
+            (@(Get-Outcome 6) -join '') | Should -Match '^File not found: '
+            (@(Get-Outcome 7) -join ' ') | Should -Match 'is not a PowerSweep scan report'
+            (@(Get-Outcome 8) -join '|') | Should -Be 'Comparison cancelled'
         }
     }
 
@@ -798,6 +852,24 @@ Describe 'Full app' {
             $menu | Should -Match '3 +Timeout and probes +700 ms, 32 at a time'
             $menu | Should -Match '4 +Ports to scan +2 chosen: 22, 80'
             $menu | Should -Match 'N +Local network .*\(not in use\)'
+        }
+
+        It 'asks before it replaces a file that holds something else' {
+            $other = Join-Path $TestDrive 'notes.txt'
+            Set-Content -LiteralPath $other -Value 'my notes'
+            Invoke-App -Inputs 'X', $other, '', 'X', $other, 'y', 'X', $other, 'Q'
+            @($global:PSWTest.Prompts | Where-Object { $_ -match 'is not a PowerSweep settings file\. Replace it\? \(y/N\)$' }).Count | Should -Be 2 -Because 'its own file is replaced without a question'
+            (@(Get-Outcome 3) -join '') | Should -Be 'Settings not saved'
+            (@(Get-Outcome 6) -join '') | Should -Match '^Settings saved: '
+            (Get-Content -Raw -LiteralPath $other) | Should -Match 'ThreadCount'
+        }
+
+        It 'says where exports go when the loaded file changes that' {
+            $folder = New-ExportFolder
+            Invoke-App -Inputs 'P', $folder, 'X', '', 'Q'
+            Disable-PSWVirtualConsole
+            Invoke-App -Width 200 -Inputs 'L', '', 'Q'
+            (@(Get-Outcome 2) -join ' ') | Should -Match ('Exports go to: .*' + [regex]::Escape((Split-Path -Leaf $folder)))
         }
 
         It 'does not point to N when the file holds the local range' {

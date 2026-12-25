@@ -548,6 +548,27 @@ Describe 'Failures, Esc and errors' {
         Assert-EverythingReleased
     }
 
+    It 'still looks up the MAC addresses of what was found when Esc comes before the first look' {
+        . (Get-EngineBlock -Override $watched)
+        $neighbors = @{}
+        foreach ($n in 1..3) { $neighbors["192.168.1.$n"] = @{ MAC = "AA-BB-CC-00-00-0$n"; State = 'Reachable' } }
+        $net = New-PSWFakeNetwork -Hosts (New-LiveHost -Number 1, 2, 3 -Nameless) -Neighbors $neighbors
+        $result = Invoke-TestScan -Last '192.168.10.254' -Probes 16 -Cancel 3
+        $result.Cancelled | Should -BeTrue
+        $net.NeighborReads | Should -BeGreaterThan 0
+        @($result.Hosts | Where-Object { $_.Method -eq 'ICMP' } | ForEach-Object { $_.MAC }) | Should -Be @('AA-BB-CC-00-00-01', 'AA-BB-CC-00-00-02', 'AA-BB-CC-00-00-03')
+        Assert-EverythingReleased
+    }
+
+    It 'says so when only arp could be read, which cannot show devices that block ping' {
+        . (Get-EngineBlock -Override $watched)
+        [void](New-PSWFakeNetwork -Hosts (New-LiveHost -Number 1) -Neighbors @{ '192.168.1.1' = @{ MAC = 'AA-BB-CC-00-00-01'; State = 'Unknown' } })
+        $result = Invoke-TestScan -Last '192.168.1.8'
+        @($result.Notes | Where-Object { $_ -match 'block ping' }).Count | Should -Be 1
+        [void](New-PSWFakeNetwork -Hosts (New-LiveHost -Number 1) -Neighbors @{ '192.168.1.1' = @{ MAC = 'AA-BB-CC-00-00-01'; State = 'Stale' } })
+        @((Invoke-TestScan -Last '192.168.1.8').Notes).Count | Should -Be 0
+    }
+
     It 'stops at Esc while silent addresses are pinged again' {
         . (Get-EngineBlock -Override $watched)
         $net = New-PSWFakeNetwork
