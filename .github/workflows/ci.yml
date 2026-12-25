@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows PowerShell 5.1, os: windows-latest, shell: powershell }
+          - { name: PowerShell 7 on Windows, os: windows-latest, shell: pwsh }
+          - { name: PowerShell 7 on Linux, os: ubuntu-latest, shell: pwsh }
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install test modules
+        run: |
+          # Windows PowerShell ships Pester 3.4, which cannot run these tests.
+          Install-Module Pester -RequiredVersion 5.7.1 -Force -SkipPublisherCheck -Scope CurrentUser
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Force -Scope CurrentUser
+
+      - name: Run tests
+        run: |
+          Import-Module Pester -RequiredVersion 5.7.1
+          Invoke-Pester -Path ./tests -Output Detailed -CI
+
+      - name: Start and quit both scripts
+        timeout-minutes: 2
+        run: |
+          # The real console host, not the test rig. Quitting must end the script without an error.
+          foreach ($file in 'powersweep.ps1', 'PowerSweeplite.ps1') {
+              $output = 'Q' | ${{ matrix.shell }} -NoProfile -File "./$file" | Out-String
+              $output
+              if ($LASTEXITCODE -ne 0) { throw "$file ended with exit code $LASTEXITCODE" }
+              if ($output -notmatch 'Enter your choice|Start scan') { throw "$file did not reach its menu" }
+          }
