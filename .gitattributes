@@ -1,0 +1,7 @@
+# Keep LF everywhere: the scripts are piped from GitHub into iex and the tests compare bytes.
+*.ps1  text eol=lf
+*.psd1 text eol=lf
+*.json text eol=lf
+*.csv  text eol=lf
+*.md   text eol=lf
+*.yml  text eol=lf

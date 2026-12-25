@@ -1,0 +1,463 @@
+{
+  "Vulnerabilities": null,
+  "ScanMetadata": {
+    "Version": "4.1",
+    "TotalHosts": 8,
+    "Tool": "PowerSweep",
+    "VulnerabilitiesFound": 0,
+    "ScanDate": "2026-12-25 08:23:39"
+  },
+  "Hosts": [
+    {
+      "Commands": {
+        "Commands": [
+          {
+            "Parameters": "System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter",
+            "CommandText": "\n        param (\n            [string]$ipAddress,\n            [int]$timeout,\n            [bool]$scanPorts,\n            [bool]$discoverShares,\n            [array]$ports,\n            [hashtable]$serviceDict,\n            [string]$gateway\n        )\n\n        # Define Get-DeviceType function within the scriptblock scope\n        function Get-DeviceType {\n            param (\n                [string]$ip,\n                [array]$openPorts = @(),\n                [string]$hostname = \"\",\n                [string]$gw = \"\"\n            )\n\n            # Initialize with Unknown\n            $deviceType = \"Unknown\"\n            $osType = \"Unknown\"\n            $deviceRole = \"Unknown\"\n\n            # Check if it's the gateway\n            if ($ip -eq $gw) {\n                return \"Router/Gateway\"\n            }\n\n            # Advanced port pattern recognition\n            $portSignatures = @{\n                \"WebServer\" = @(80, 443, 8080, 8443)\n                \"ProxyServer\" = @(3128, 8080, 8118)\n                \"FileServer\" = @(139, 445, 2049)\n                \"MailServer\" = @(25, 110, 143, 465, 587, 993, 995)\n                \"DatabaseServer\" = @(1433, 1521, 3306, 5432)\n                \"DirectoryServer\" = @(389, 636, 88)\n                \"RemoteAccess\" = @(22, 23, 3389, 5900)\n                \"MediaServer\" = @(1900, 8096, 32469)\n                \"IoT\" = @(1883, 8883, 5683)\n                \"VoIP\" = @(5060, 5061)\n                \"PrintServer\" = @(515, 631, 9100)\n                \"MonitoringServer\" = @(161, 162, 199)\n            }\n\n            # OS detection by port patterns\n            $osSignatures = @{\n                \"Windows\" = @(135, 139, 445, 3389, 5985)\n                \"Linux\" = @(22, 111, 2049)\n                \"macOS\" = @(548, 5000, 7000)\n                \"Network\" = @(22, 23, 161, 162, 443, 830)\n            }\n\n            # Identify device role based on open ports\n            foreach ($signature in $portSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $deviceRole = $signature.Key\n                    break\n                }\n            }\n\n            # Identify OS based on open ports\n            foreach ($signature in $osSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $osType = $signature.Key\n                    break\n                }\n            }\n\n            # Special case checks\n            if ($openPorts -contains 80 -and $openPorts -contains 443) {\n                if ($openPorts -contains 8080 -or $openPorts -contains 8443) {\n                    $deviceRole = \"WebServer\"\n                } else {\n                    $deviceRole = \"Web-enabled Device\"\n                }\n            }\n\n            # Enhanced hostname analysis\n            if ($hostname -ne \"Unknown\" -and $hostname -ne \"\") {\n                $lowercaseHostname = $hostname.ToLower()\n\n                if ($lowercaseHostname -match \"router|gateway|ap|accesspoint|wifi|ubnt|unifi|mikrotik|cisco|juniper|tplink|dlink|netgear|asus\") {\n                    $deviceRole = \"NetworkDevice\"\n                    $osType = \"Network\"\n                }\n\n                if ($lowercaseHostname -match \"printer|hpprinter|epson|canon|brother|lexmark|zebra|dymo|print|mfp\") {\n                    $deviceRole = \"Printer\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"cam|camera|ipcam|nvr|dvr|dahua|hikvision|axis|bosch|cctv|surveillan|security\") {\n                    $deviceRole = \"Camera\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"tv|roku|firetv|appletv|chromecast|shield|media|smart-tv|smarttv|samsung|lg|sony|philips|hisense\") {\n                    $deviceRole = \"MediaDevice\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"phone|iphone|android|ipad|tablet|mobile|pixel|galaxy|oneplus|xiaomi\") {\n                    $deviceRole = \"MobileDevice\"\n                    if ($lowercaseHostname -match \"iphone|ipad|ipod\") {\n                        $osType = \"iOS\"\n                    }\n                    elseif ($lowercaseHostname -match \"android|pixel|galaxy|oneplus|xiaomi\") {\n                        $osType = \"Android\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"server|srv|dc|domain|ad|exchange|sql|web|mail|dns|dhcp|ftp|app|backup|db\") {\n                    $deviceRole = \"Server\"\n                    if ($lowercaseHostname -match \"win\") {\n                        $osType = \"Windows\"\n                    }\n                    elseif ($lowercaseHostname -match \"lnx|linux|ubuntu|debian|centos|rhel|fedora\") {\n                        $osType = \"Linux\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"iot|smart|nest|hue|echo|alexa|google-home|ring|blink|wyze|eufy\") {\n                    $deviceRole = \"IoT\"\n                    $osType = \"Embedded\"\n                }\n            }\n\n            # Combine OS and role for detailed device type\n            if ($osType -ne \"Unknown\" -and $deviceRole -ne \"Unknown\") {\n                $deviceType = \"$osType $deviceRole\"\n            }\n            elseif ($osType -ne \"Unknown\") {\n                $deviceType = $osType\n            }\n            elseif ($deviceRole -ne \"Unknown\") {\n                $deviceType = $deviceRole\n            }\n\n            return $deviceType\n        }\n\n        # Ping the IP to check if it's active\n        $ping = New-Object System.Net.NetworkInformation.Ping\n        $reply = $ping.Send($ipAddress, $timeout)\n        \n        if ($reply.Status -eq 'Success') {\n            # Try to get hostname\n            try {\n                $hostname = [System.Net.Dns]::GetHostEntry($ipAddress).HostName\n            } catch {\n                $hostname = \"Unknown\"\n            }\n            \n            # Try to get MAC address using multiple methods\n            $mac = \"Unknown\"\n            try {\n                # Method 1: Try ARP table\n                $arp = arp -a $ipAddress 2>$null | Select-String $ipAddress\n                if ($arp -match '([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})') {\n                    $mac = $matches[0].ToUpper()\n                }\n                # Method 2: Try Get-NetNeighbor (Windows PowerShell 4.0+)\n                if ($mac -eq \"Unknown\") {\n                    $neighbor = Get-NetNeighbor -IPAddress $ipAddress -ErrorAction SilentlyContinue 2>$null\n                    if ($neighbor -and $neighbor.LinkLayerAddress) {\n                        $mac = $neighbor.LinkLayerAddress.ToUpper()\n                    }\n                }\n            } catch {\n                # Keep as \"Unknown\" if all methods fail\n            }\n            \n            $openPorts = @()\n            $openPortNumbers = @()\n            \n            if ($scanPorts) {\n                foreach ($port in $ports) {\n                    $tcpClient = New-Object System.Net.Sockets.TcpClient\n                    try {\n                        $connectResult = $tcpClient.BeginConnect($ipAddress, $port, $null, $null)\n                        $connected = $connectResult.AsyncWaitHandle.WaitOne([Math]::Min(200, $timeout), $false)\n                        \n                        if ($connected -and $tcpClient.Connected) {\n                            $service = \"Unknown\"\n                            if ($serviceDict -ne $null -and $port -ne $null -and $serviceDict.ContainsKey($port)) { \n                                $service = $serviceDict[$port] \n                            }\n                            $openPorts += \"$port ($service)\"\n                            $openPortNumbers += $port\n                        }\n                    } catch {\n                        # Connection failed, port is closed or filtered\n                    } finally {\n                        if ($tcpClient.Connected) { $tcpClient.Close() }\n                    }\n                }\n            }\n            \n            # Determine device type\n            $deviceType = Get-DeviceType -ip $ipAddress -openPorts $openPortNumbers -hostname $hostname -gw $gateway\n            \n            # Discover network shares\n            $shares = @()\n            if ($discoverShares -and ($openPortNumbers -contains 445 -or $openPortNumbers -contains 139)) {\n                try {\n                    $netView = net view $ipAddress 2>$null | Select-String -Pattern \"^\\\\.*\" | ForEach-Object { $_.ToString().Trim() }\n                    foreach ($share in $netView) {\n                        if ($share -match \"\\\\\\\\.*\\\\(.*)\") {\n                            $shareName = $matches[1]\n                            if ($shareName -notmatch \"IPC\\$|ADMIN\\$|.*\\$$\") {\n                                $shares += $shareName\n                            }\n                        }\n                    }\n                } catch {\n                    # Do nothing if shares can't be enumerated\n                }\n            }\n            \n            # Create object with results\n            $result = [PSCustomObject]@{\n                IPAddress = $ipAddress\n                Hostname = $hostname\n                MAC = $mac\n                Status = \"Online\"\n                ResponseTime = \"$($reply.RoundtripTime) ms\"\n                OpenPorts = ($openPorts -join \", \")\n                DeviceType = $deviceType\n                Shares = ($shares -join \", \")\n            }\n            \n            return $result\n        }\n        \n        return $null\n    ",
+            "IsScript": true,
+            "UseLocalScope": false,
+            "CommandOrigin": 0,
+            "IsEndOfStatement": false,
+            "MergeUnclaimedPreviousCommandResults": 0
+          }
+        ]
+      },
+      "Streams": {
+        "Error": [],
+        "Progress": [],
+        "Verbose": [],
+        "Debug": [],
+        "Warning": [],
+        "Information": []
+      },
+      "InstanceId": "faf62588-996b-4dee-b4e4-e32681ae79ab",
+      "InvocationStateInfo": {
+        "State": 4,
+        "Reason": null
+      },
+      "IsNested": false,
+      "HadErrors": false,
+      "Runspace": null,
+      "RunspacePool": {
+        "InstanceId": "49cdd842-6c89-4c62-9fba-b3407e933c20",
+        "IsDisposed": true,
+        "RunspacePoolStateInfo": {
+          "State": 3,
+          "Reason": null
+        },
+        "InitialSessionState": null,
+        "ConnectionInfo": null,
+        "CleanupInterval": {
+          "Ticks": 9000000000,
+          "Days": 0,
+          "Hours": 0,
+          "Milliseconds": 0,
+          "Microseconds": 0,
+          "Nanoseconds": 0,
+          "Minutes": 15,
+          "Seconds": 0,
+          "TotalDays": 0.010416666666666666,
+          "TotalHours": 0.25,
+          "TotalMilliseconds": 900000.0,
+          "TotalMicroseconds": 900000000.0,
+          "TotalNanoseconds": 900000000000.0,
+          "TotalMinutes": 15.0,
+          "TotalSeconds": 900.0
+        },
+        "RunspacePoolAvailability": 0,
+        "ThreadOptions": 0,
+        "ApartmentState": 2
+      },
+      "IsRunspaceOwner": false,
+      "HistoryString": null
+    },
+    {
+      "Commands": {
+        "Commands": [
+          {
+            "Parameters": "System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter",
+            "CommandText": "\n        param (\n            [string]$ipAddress,\n            [int]$timeout,\n            [bool]$scanPorts,\n            [bool]$discoverShares,\n            [array]$ports,\n            [hashtable]$serviceDict,\n            [string]$gateway\n        )\n\n        # Define Get-DeviceType function within the scriptblock scope\n        function Get-DeviceType {\n            param (\n                [string]$ip,\n                [array]$openPorts = @(),\n                [string]$hostname = \"\",\n                [string]$gw = \"\"\n            )\n\n            # Initialize with Unknown\n            $deviceType = \"Unknown\"\n            $osType = \"Unknown\"\n            $deviceRole = \"Unknown\"\n\n            # Check if it's the gateway\n            if ($ip -eq $gw) {\n                return \"Router/Gateway\"\n            }\n\n            # Advanced port pattern recognition\n            $portSignatures = @{\n                \"WebServer\" = @(80, 443, 8080, 8443)\n                \"ProxyServer\" = @(3128, 8080, 8118)\n                \"FileServer\" = @(139, 445, 2049)\n                \"MailServer\" = @(25, 110, 143, 465, 587, 993, 995)\n                \"DatabaseServer\" = @(1433, 1521, 3306, 5432)\n                \"DirectoryServer\" = @(389, 636, 88)\n                \"RemoteAccess\" = @(22, 23, 3389, 5900)\n                \"MediaServer\" = @(1900, 8096, 32469)\n                \"IoT\" = @(1883, 8883, 5683)\n                \"VoIP\" = @(5060, 5061)\n                \"PrintServer\" = @(515, 631, 9100)\n                \"MonitoringServer\" = @(161, 162, 199)\n            }\n\n            # OS detection by port patterns\n            $osSignatures = @{\n                \"Windows\" = @(135, 139, 445, 3389, 5985)\n                \"Linux\" = @(22, 111, 2049)\n                \"macOS\" = @(548, 5000, 7000)\n                \"Network\" = @(22, 23, 161, 162, 443, 830)\n            }\n\n            # Identify device role based on open ports\n            foreach ($signature in $portSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $deviceRole = $signature.Key\n                    break\n                }\n            }\n\n            # Identify OS based on open ports\n            foreach ($signature in $osSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $osType = $signature.Key\n                    break\n                }\n            }\n\n            # Special case checks\n            if ($openPorts -contains 80 -and $openPorts -contains 443) {\n                if ($openPorts -contains 8080 -or $openPorts -contains 8443) {\n                    $deviceRole = \"WebServer\"\n                } else {\n                    $deviceRole = \"Web-enabled Device\"\n                }\n            }\n\n            # Enhanced hostname analysis\n            if ($hostname -ne \"Unknown\" -and $hostname -ne \"\") {\n                $lowercaseHostname = $hostname.ToLower()\n\n                if ($lowercaseHostname -match \"router|gateway|ap|accesspoint|wifi|ubnt|unifi|mikrotik|cisco|juniper|tplink|dlink|netgear|asus\") {\n                    $deviceRole = \"NetworkDevice\"\n                    $osType = \"Network\"\n                }\n\n                if ($lowercaseHostname -match \"printer|hpprinter|epson|canon|brother|lexmark|zebra|dymo|print|mfp\") {\n                    $deviceRole = \"Printer\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"cam|camera|ipcam|nvr|dvr|dahua|hikvision|axis|bosch|cctv|surveillan|security\") {\n                    $deviceRole = \"Camera\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"tv|roku|firetv|appletv|chromecast|shield|media|smart-tv|smarttv|samsung|lg|sony|philips|hisense\") {\n                    $deviceRole = \"MediaDevice\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"phone|iphone|android|ipad|tablet|mobile|pixel|galaxy|oneplus|xiaomi\") {\n                    $deviceRole = \"MobileDevice\"\n                    if ($lowercaseHostname -match \"iphone|ipad|ipod\") {\n                        $osType = \"iOS\"\n                    }\n                    elseif ($lowercaseHostname -match \"android|pixel|galaxy|oneplus|xiaomi\") {\n                        $osType = \"Android\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"server|srv|dc|domain|ad|exchange|sql|web|mail|dns|dhcp|ftp|app|backup|db\") {\n                    $deviceRole = \"Server\"\n                    if ($lowercaseHostname -match \"win\") {\n                        $osType = \"Windows\"\n                    }\n                    elseif ($lowercaseHostname -match \"lnx|linux|ubuntu|debian|centos|rhel|fedora\") {\n                        $osType = \"Linux\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"iot|smart|nest|hue|echo|alexa|google-home|ring|blink|wyze|eufy\") {\n                    $deviceRole = \"IoT\"\n                    $osType = \"Embedded\"\n                }\n            }\n\n            # Combine OS and role for detailed device type\n            if ($osType -ne \"Unknown\" -and $deviceRole -ne \"Unknown\") {\n                $deviceType = \"$osType $deviceRole\"\n            }\n            elseif ($osType -ne \"Unknown\") {\n                $deviceType = $osType\n            }\n            elseif ($deviceRole -ne \"Unknown\") {\n                $deviceType = $deviceRole\n            }\n\n            return $deviceType\n        }\n\n        # Ping the IP to check if it's active\n        $ping = New-Object System.Net.NetworkInformation.Ping\n        $reply = $ping.Send($ipAddress, $timeout)\n        \n        if ($reply.Status -eq 'Success') {\n            # Try to get hostname\n            try {\n                $hostname = [System.Net.Dns]::GetHostEntry($ipAddress).HostName\n            } catch {\n                $hostname = \"Unknown\"\n            }\n            \n            # Try to get MAC address using multiple methods\n            $mac = \"Unknown\"\n            try {\n                # Method 1: Try ARP table\n                $arp = arp -a $ipAddress 2>$null | Select-String $ipAddress\n                if ($arp -match '([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})') {\n                    $mac = $matches[0].ToUpper()\n                }\n                # Method 2: Try Get-NetNeighbor (Windows PowerShell 4.0+)\n                if ($mac -eq \"Unknown\") {\n                    $neighbor = Get-NetNeighbor -IPAddress $ipAddress -ErrorAction SilentlyContinue 2>$null\n                    if ($neighbor -and $neighbor.LinkLayerAddress) {\n                        $mac = $neighbor.LinkLayerAddress.ToUpper()\n                    }\n                }\n            } catch {\n                # Keep as \"Unknown\" if all methods fail\n            }\n            \n            $openPorts = @()\n            $openPortNumbers = @()\n            \n            if ($scanPorts) {\n                foreach ($port in $ports) {\n                    $tcpClient = New-Object System.Net.Sockets.TcpClient\n                    try {\n                        $connectResult = $tcpClient.BeginConnect($ipAddress, $port, $null, $null)\n                        $connected = $connectResult.AsyncWaitHandle.WaitOne([Math]::Min(200, $timeout), $false)\n                        \n                        if ($connected -and $tcpClient.Connected) {\n                            $service = \"Unknown\"\n                            if ($serviceDict -ne $null -and $port -ne $null -and $serviceDict.ContainsKey($port)) { \n                                $service = $serviceDict[$port] \n                            }\n                            $openPorts += \"$port ($service)\"\n                            $openPortNumbers += $port\n                        }\n                    } catch {\n                        # Connection failed, port is closed or filtered\n                    } finally {\n                        if ($tcpClient.Connected) { $tcpClient.Close() }\n                    }\n                }\n            }\n            \n            # Determine device type\n            $deviceType = Get-DeviceType -ip $ipAddress -openPorts $openPortNumbers -hostname $hostname -gw $gateway\n            \n            # Discover network shares\n            $shares = @()\n            if ($discoverShares -and ($openPortNumbers -contains 445 -or $openPortNumbers -contains 139)) {\n                try {\n                    $netView = net view $ipAddress 2>$null | Select-String -Pattern \"^\\\\.*\" | ForEach-Object { $_.ToString().Trim() }\n                    foreach ($share in $netView) {\n                        if ($share -match \"\\\\\\\\.*\\\\(.*)\") {\n                            $shareName = $matches[1]\n                            if ($shareName -notmatch \"IPC\\$|ADMIN\\$|.*\\$$\") {\n                                $shares += $shareName\n                            }\n                        }\n                    }\n                } catch {\n                    # Do nothing if shares can't be enumerated\n                }\n            }\n            \n            # Create object with results\n            $result = [PSCustomObject]@{\n                IPAddress = $ipAddress\n                Hostname = $hostname\n                MAC = $mac\n                Status = \"Online\"\n                ResponseTime = \"$($reply.RoundtripTime) ms\"\n                OpenPorts = ($openPorts -join \", \")\n                DeviceType = $deviceType\n                Shares = ($shares -join \", \")\n            }\n            \n            return $result\n        }\n        \n        return $null\n    ",
+            "IsScript": true,
+            "UseLocalScope": false,
+            "CommandOrigin": 0,
+            "IsEndOfStatement": false,
+            "MergeUnclaimedPreviousCommandResults": 0
+          }
+        ]
+      },
+      "Streams": {
+        "Error": [],
+        "Progress": [],
+        "Verbose": [],
+        "Debug": [],
+        "Warning": [],
+        "Information": []
+      },
+      "InstanceId": "faf62588-996b-4dee-b4e4-e32681ae79ab",
+      "InvocationStateInfo": {
+        "State": 4,
+        "Reason": null
+      },
+      "IsNested": false,
+      "HadErrors": false,
+      "Runspace": null,
+      "RunspacePool": {
+        "InstanceId": "49cdd842-6c89-4c62-9fba-b3407e933c20",
+        "IsDisposed": true,
+        "RunspacePoolStateInfo": {
+          "State": 3,
+          "Reason": null
+        },
+        "InitialSessionState": null,
+        "ConnectionInfo": null,
+        "CleanupInterval": {
+          "Ticks": 9000000000,
+          "Days": 0,
+          "Hours": 0,
+          "Milliseconds": 0,
+          "Microseconds": 0,
+          "Nanoseconds": 0,
+          "Minutes": 15,
+          "Seconds": 0,
+          "TotalDays": 0.010416666666666666,
+          "TotalHours": 0.25,
+          "TotalMilliseconds": 900000.0,
+          "TotalMicroseconds": 900000000.0,
+          "TotalNanoseconds": 900000000000.0,
+          "TotalMinutes": 15.0,
+          "TotalSeconds": 900.0
+        },
+        "RunspacePoolAvailability": 0,
+        "ThreadOptions": 0,
+        "ApartmentState": 2
+      },
+      "IsRunspaceOwner": false,
+      "HistoryString": null
+    },
+    {
+      "Commands": {
+        "Commands": [
+          {
+            "Parameters": "System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter",
+            "CommandText": "\n        param (\n            [string]$ipAddress,\n            [int]$timeout,\n            [bool]$scanPorts,\n            [bool]$discoverShares,\n            [array]$ports,\n            [hashtable]$serviceDict,\n            [string]$gateway\n        )\n\n        # Define Get-DeviceType function within the scriptblock scope\n        function Get-DeviceType {\n            param (\n                [string]$ip,\n                [array]$openPorts = @(),\n                [string]$hostname = \"\",\n                [string]$gw = \"\"\n            )\n\n            # Initialize with Unknown\n            $deviceType = \"Unknown\"\n            $osType = \"Unknown\"\n            $deviceRole = \"Unknown\"\n\n            # Check if it's the gateway\n            if ($ip -eq $gw) {\n                return \"Router/Gateway\"\n            }\n\n            # Advanced port pattern recognition\n            $portSignatures = @{\n                \"WebServer\" = @(80, 443, 8080, 8443)\n                \"ProxyServer\" = @(3128, 8080, 8118)\n                \"FileServer\" = @(139, 445, 2049)\n                \"MailServer\" = @(25, 110, 143, 465, 587, 993, 995)\n                \"DatabaseServer\" = @(1433, 1521, 3306, 5432)\n                \"DirectoryServer\" = @(389, 636, 88)\n                \"RemoteAccess\" = @(22, 23, 3389, 5900)\n                \"MediaServer\" = @(1900, 8096, 32469)\n                \"IoT\" = @(1883, 8883, 5683)\n                \"VoIP\" = @(5060, 5061)\n                \"PrintServer\" = @(515, 631, 9100)\n                \"MonitoringServer\" = @(161, 162, 199)\n            }\n\n            # OS detection by port patterns\n            $osSignatures = @{\n                \"Windows\" = @(135, 139, 445, 3389, 5985)\n                \"Linux\" = @(22, 111, 2049)\n                \"macOS\" = @(548, 5000, 7000)\n                \"Network\" = @(22, 23, 161, 162, 443, 830)\n            }\n\n            # Identify device role based on open ports\n            foreach ($signature in $portSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $deviceRole = $signature.Key\n                    break\n                }\n            }\n\n            # Identify OS based on open ports\n            foreach ($signature in $osSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $osType = $signature.Key\n                    break\n                }\n            }\n\n            # Special case checks\n            if ($openPorts -contains 80 -and $openPorts -contains 443) {\n                if ($openPorts -contains 8080 -or $openPorts -contains 8443) {\n                    $deviceRole = \"WebServer\"\n                } else {\n                    $deviceRole = \"Web-enabled Device\"\n                }\n            }\n\n            # Enhanced hostname analysis\n            if ($hostname -ne \"Unknown\" -and $hostname -ne \"\") {\n                $lowercaseHostname = $hostname.ToLower()\n\n                if ($lowercaseHostname -match \"router|gateway|ap|accesspoint|wifi|ubnt|unifi|mikrotik|cisco|juniper|tplink|dlink|netgear|asus\") {\n                    $deviceRole = \"NetworkDevice\"\n                    $osType = \"Network\"\n                }\n\n                if ($lowercaseHostname -match \"printer|hpprinter|epson|canon|brother|lexmark|zebra|dymo|print|mfp\") {\n                    $deviceRole = \"Printer\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"cam|camera|ipcam|nvr|dvr|dahua|hikvision|axis|bosch|cctv|surveillan|security\") {\n                    $deviceRole = \"Camera\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"tv|roku|firetv|appletv|chromecast|shield|media|smart-tv|smarttv|samsung|lg|sony|philips|hisense\") {\n                    $deviceRole = \"MediaDevice\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"phone|iphone|android|ipad|tablet|mobile|pixel|galaxy|oneplus|xiaomi\") {\n                    $deviceRole = \"MobileDevice\"\n                    if ($lowercaseHostname -match \"iphone|ipad|ipod\") {\n                        $osType = \"iOS\"\n                    }\n                    elseif ($lowercaseHostname -match \"android|pixel|galaxy|oneplus|xiaomi\") {\n                        $osType = \"Android\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"server|srv|dc|domain|ad|exchange|sql|web|mail|dns|dhcp|ftp|app|backup|db\") {\n                    $deviceRole = \"Server\"\n                    if ($lowercaseHostname -match \"win\") {\n                        $osType = \"Windows\"\n                    }\n                    elseif ($lowercaseHostname -match \"lnx|linux|ubuntu|debian|centos|rhel|fedora\") {\n                        $osType = \"Linux\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"iot|smart|nest|hue|echo|alexa|google-home|ring|blink|wyze|eufy\") {\n                    $deviceRole = \"IoT\"\n                    $osType = \"Embedded\"\n                }\n            }\n\n            # Combine OS and role for detailed device type\n            if ($osType -ne \"Unknown\" -and $deviceRole -ne \"Unknown\") {\n                $deviceType = \"$osType $deviceRole\"\n            }\n            elseif ($osType -ne \"Unknown\") {\n                $deviceType = $osType\n            }\n            elseif ($deviceRole -ne \"Unknown\") {\n                $deviceType = $deviceRole\n            }\n\n            return $deviceType\n        }\n\n        # Ping the IP to check if it's active\n        $ping = New-Object System.Net.NetworkInformation.Ping\n        $reply = $ping.Send($ipAddress, $timeout)\n        \n        if ($reply.Status -eq 'Success') {\n            # Try to get hostname\n            try {\n                $hostname = [System.Net.Dns]::GetHostEntry($ipAddress).HostName\n            } catch {\n                $hostname = \"Unknown\"\n            }\n            \n            # Try to get MAC address using multiple methods\n            $mac = \"Unknown\"\n            try {\n                # Method 1: Try ARP table\n                $arp = arp -a $ipAddress 2>$null | Select-String $ipAddress\n                if ($arp -match '([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})') {\n                    $mac = $matches[0].ToUpper()\n                }\n                # Method 2: Try Get-NetNeighbor (Windows PowerShell 4.0+)\n                if ($mac -eq \"Unknown\") {\n                    $neighbor = Get-NetNeighbor -IPAddress $ipAddress -ErrorAction SilentlyContinue 2>$null\n                    if ($neighbor -and $neighbor.LinkLayerAddress) {\n                        $mac = $neighbor.LinkLayerAddress.ToUpper()\n                    }\n                }\n            } catch {\n                # Keep as \"Unknown\" if all methods fail\n            }\n            \n            $openPorts = @()\n            $openPortNumbers = @()\n            \n            if ($scanPorts) {\n                foreach ($port in $ports) {\n                    $tcpClient = New-Object System.Net.Sockets.TcpClient\n                    try {\n                        $connectResult = $tcpClient.BeginConnect($ipAddress, $port, $null, $null)\n                        $connected = $connectResult.AsyncWaitHandle.WaitOne([Math]::Min(200, $timeout), $false)\n                        \n                        if ($connected -and $tcpClient.Connected) {\n                            $service = \"Unknown\"\n                            if ($serviceDict -ne $null -and $port -ne $null -and $serviceDict.ContainsKey($port)) { \n                                $service = $serviceDict[$port] \n                            }\n                            $openPorts += \"$port ($service)\"\n                            $openPortNumbers += $port\n                        }\n                    } catch {\n                        # Connection failed, port is closed or filtered\n                    } finally {\n                        if ($tcpClient.Connected) { $tcpClient.Close() }\n                    }\n                }\n            }\n            \n            # Determine device type\n            $deviceType = Get-DeviceType -ip $ipAddress -openPorts $openPortNumbers -hostname $hostname -gw $gateway\n            \n            # Discover network shares\n            $shares = @()\n            if ($discoverShares -and ($openPortNumbers -contains 445 -or $openPortNumbers -contains 139)) {\n                try {\n                    $netView = net view $ipAddress 2>$null | Select-String -Pattern \"^\\\\.*\" | ForEach-Object { $_.ToString().Trim() }\n                    foreach ($share in $netView) {\n                        if ($share -match \"\\\\\\\\.*\\\\(.*)\") {\n                            $shareName = $matches[1]\n                            if ($shareName -notmatch \"IPC\\$|ADMIN\\$|.*\\$$\") {\n                                $shares += $shareName\n                            }\n                        }\n                    }\n                } catch {\n                    # Do nothing if shares can't be enumerated\n                }\n            }\n            \n            # Create object with results\n            $result = [PSCustomObject]@{\n                IPAddress = $ipAddress\n                Hostname = $hostname\n                MAC = $mac\n                Status = \"Online\"\n                ResponseTime = \"$($reply.RoundtripTime) ms\"\n                OpenPorts = ($openPorts -join \", \")\n                DeviceType = $deviceType\n                Shares = ($shares -join \", \")\n            }\n            \n            return $result\n        }\n        \n        return $null\n    ",
+            "IsScript": true,
+            "UseLocalScope": false,
+            "CommandOrigin": 0,
+            "IsEndOfStatement": false,
+            "MergeUnclaimedPreviousCommandResults": 0
+          }
+        ]
+      },
+      "Streams": {
+        "Error": [],
+        "Progress": [],
+        "Verbose": [],
+        "Debug": [],
+        "Warning": [],
+        "Information": []
+      },
+      "InstanceId": "faf62588-996b-4dee-b4e4-e32681ae79ab",
+      "InvocationStateInfo": {
+        "State": 4,
+        "Reason": null
+      },
+      "IsNested": false,
+      "HadErrors": false,
+      "Runspace": null,
+      "RunspacePool": {
+        "InstanceId": "49cdd842-6c89-4c62-9fba-b3407e933c20",
+        "IsDisposed": true,
+        "RunspacePoolStateInfo": {
+          "State": 3,
+          "Reason": null
+        },
+        "InitialSessionState": null,
+        "ConnectionInfo": null,
+        "CleanupInterval": {
+          "Ticks": 9000000000,
+          "Days": 0,
+          "Hours": 0,
+          "Milliseconds": 0,
+          "Microseconds": 0,
+          "Nanoseconds": 0,
+          "Minutes": 15,
+          "Seconds": 0,
+          "TotalDays": 0.010416666666666666,
+          "TotalHours": 0.25,
+          "TotalMilliseconds": 900000.0,
+          "TotalMicroseconds": 900000000.0,
+          "TotalNanoseconds": 900000000000.0,
+          "TotalMinutes": 15.0,
+          "TotalSeconds": 900.0
+        },
+        "RunspacePoolAvailability": 0,
+        "ThreadOptions": 0,
+        "ApartmentState": 2
+      },
+      "IsRunspaceOwner": false,
+      "HistoryString": null
+    },
+    {
+      "Commands": {
+        "Commands": [
+          {
+            "Parameters": "System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter",
+            "CommandText": "\n        param (\n            [string]$ipAddress,\n            [int]$timeout,\n            [bool]$scanPorts,\n            [bool]$discoverShares,\n            [array]$ports,\n            [hashtable]$serviceDict,\n            [string]$gateway\n        )\n\n        # Define Get-DeviceType function within the scriptblock scope\n        function Get-DeviceType {\n            param (\n                [string]$ip,\n                [array]$openPorts = @(),\n                [string]$hostname = \"\",\n                [string]$gw = \"\"\n            )\n\n            # Initialize with Unknown\n            $deviceType = \"Unknown\"\n            $osType = \"Unknown\"\n            $deviceRole = \"Unknown\"\n\n            # Check if it's the gateway\n            if ($ip -eq $gw) {\n                return \"Router/Gateway\"\n            }\n\n            # Advanced port pattern recognition\n            $portSignatures = @{\n                \"WebServer\" = @(80, 443, 8080, 8443)\n                \"ProxyServer\" = @(3128, 8080, 8118)\n                \"FileServer\" = @(139, 445, 2049)\n                \"MailServer\" = @(25, 110, 143, 465, 587, 993, 995)\n                \"DatabaseServer\" = @(1433, 1521, 3306, 5432)\n                \"DirectoryServer\" = @(389, 636, 88)\n                \"RemoteAccess\" = @(22, 23, 3389, 5900)\n                \"MediaServer\" = @(1900, 8096, 32469)\n                \"IoT\" = @(1883, 8883, 5683)\n                \"VoIP\" = @(5060, 5061)\n                \"PrintServer\" = @(515, 631, 9100)\n                \"MonitoringServer\" = @(161, 162, 199)\n            }\n\n            # OS detection by port patterns\n            $osSignatures = @{\n                \"Windows\" = @(135, 139, 445, 3389, 5985)\n                \"Linux\" = @(22, 111, 2049)\n                \"macOS\" = @(548, 5000, 7000)\n                \"Network\" = @(22, 23, 161, 162, 443, 830)\n            }\n\n            # Identify device role based on open ports\n            foreach ($signature in $portSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $deviceRole = $signature.Key\n                    break\n                }\n            }\n\n            # Identify OS based on open ports\n            foreach ($signature in $osSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $osType = $signature.Key\n                    break\n                }\n            }\n\n            # Special case checks\n            if ($openPorts -contains 80 -and $openPorts -contains 443) {\n                if ($openPorts -contains 8080 -or $openPorts -contains 8443) {\n                    $deviceRole = \"WebServer\"\n                } else {\n                    $deviceRole = \"Web-enabled Device\"\n                }\n            }\n\n            # Enhanced hostname analysis\n            if ($hostname -ne \"Unknown\" -and $hostname -ne \"\") {\n                $lowercaseHostname = $hostname.ToLower()\n\n                if ($lowercaseHostname -match \"router|gateway|ap|accesspoint|wifi|ubnt|unifi|mikrotik|cisco|juniper|tplink|dlink|netgear|asus\") {\n                    $deviceRole = \"NetworkDevice\"\n                    $osType = \"Network\"\n                }\n\n                if ($lowercaseHostname -match \"printer|hpprinter|epson|canon|brother|lexmark|zebra|dymo|print|mfp\") {\n                    $deviceRole = \"Printer\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"cam|camera|ipcam|nvr|dvr|dahua|hikvision|axis|bosch|cctv|surveillan|security\") {\n                    $deviceRole = \"Camera\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"tv|roku|firetv|appletv|chromecast|shield|media|smart-tv|smarttv|samsung|lg|sony|philips|hisense\") {\n                    $deviceRole = \"MediaDevice\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"phone|iphone|android|ipad|tablet|mobile|pixel|galaxy|oneplus|xiaomi\") {\n                    $deviceRole = \"MobileDevice\"\n                    if ($lowercaseHostname -match \"iphone|ipad|ipod\") {\n                        $osType = \"iOS\"\n                    }\n                    elseif ($lowercaseHostname -match \"android|pixel|galaxy|oneplus|xiaomi\") {\n                        $osType = \"Android\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"server|srv|dc|domain|ad|exchange|sql|web|mail|dns|dhcp|ftp|app|backup|db\") {\n                    $deviceRole = \"Server\"\n                    if ($lowercaseHostname -match \"win\") {\n                        $osType = \"Windows\"\n                    }\n                    elseif ($lowercaseHostname -match \"lnx|linux|ubuntu|debian|centos|rhel|fedora\") {\n                        $osType = \"Linux\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"iot|smart|nest|hue|echo|alexa|google-home|ring|blink|wyze|eufy\") {\n                    $deviceRole = \"IoT\"\n                    $osType = \"Embedded\"\n                }\n            }\n\n            # Combine OS and role for detailed device type\n            if ($osType -ne \"Unknown\" -and $deviceRole -ne \"Unknown\") {\n                $deviceType = \"$osType $deviceRole\"\n            }\n            elseif ($osType -ne \"Unknown\") {\n                $deviceType = $osType\n            }\n            elseif ($deviceRole -ne \"Unknown\") {\n                $deviceType = $deviceRole\n            }\n\n            return $deviceType\n        }\n\n        # Ping the IP to check if it's active\n        $ping = New-Object System.Net.NetworkInformation.Ping\n        $reply = $ping.Send($ipAddress, $timeout)\n        \n        if ($reply.Status -eq 'Success') {\n            # Try to get hostname\n            try {\n                $hostname = [System.Net.Dns]::GetHostEntry($ipAddress).HostName\n            } catch {\n                $hostname = \"Unknown\"\n            }\n            \n            # Try to get MAC address using multiple methods\n            $mac = \"Unknown\"\n            try {\n                # Method 1: Try ARP table\n                $arp = arp -a $ipAddress 2>$null | Select-String $ipAddress\n                if ($arp -match '([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})') {\n                    $mac = $matches[0].ToUpper()\n                }\n                # Method 2: Try Get-NetNeighbor (Windows PowerShell 4.0+)\n                if ($mac -eq \"Unknown\") {\n                    $neighbor = Get-NetNeighbor -IPAddress $ipAddress -ErrorAction SilentlyContinue 2>$null\n                    if ($neighbor -and $neighbor.LinkLayerAddress) {\n                        $mac = $neighbor.LinkLayerAddress.ToUpper()\n                    }\n                }\n            } catch {\n                # Keep as \"Unknown\" if all methods fail\n            }\n            \n            $openPorts = @()\n            $openPortNumbers = @()\n            \n            if ($scanPorts) {\n                foreach ($port in $ports) {\n                    $tcpClient = New-Object System.Net.Sockets.TcpClient\n                    try {\n                        $connectResult = $tcpClient.BeginConnect($ipAddress, $port, $null, $null)\n                        $connected = $connectResult.AsyncWaitHandle.WaitOne([Math]::Min(200, $timeout), $false)\n                        \n                        if ($connected -and $tcpClient.Connected) {\n                            $service = \"Unknown\"\n                            if ($serviceDict -ne $null -and $port -ne $null -and $serviceDict.ContainsKey($port)) { \n                                $service = $serviceDict[$port] \n                            }\n                            $openPorts += \"$port ($service)\"\n                            $openPortNumbers += $port\n                        }\n                    } catch {\n                        # Connection failed, port is closed or filtered\n                    } finally {\n                        if ($tcpClient.Connected) { $tcpClient.Close() }\n                    }\n                }\n            }\n            \n            # Determine device type\n            $deviceType = Get-DeviceType -ip $ipAddress -openPorts $openPortNumbers -hostname $hostname -gw $gateway\n            \n            # Discover network shares\n            $shares = @()\n            if ($discoverShares -and ($openPortNumbers -contains 445 -or $openPortNumbers -contains 139)) {\n                try {\n                    $netView = net view $ipAddress 2>$null | Select-String -Pattern \"^\\\\.*\" | ForEach-Object { $_.ToString().Trim() }\n                    foreach ($share in $netView) {\n                        if ($share -match \"\\\\\\\\.*\\\\(.*)\") {\n                            $shareName = $matches[1]\n                            if ($shareName -notmatch \"IPC\\$|ADMIN\\$|.*\\$$\") {\n                                $shares += $shareName\n                            }\n                        }\n                    }\n                } catch {\n                    # Do nothing if shares can't be enumerated\n                }\n            }\n            \n            # Create object with results\n            $result = [PSCustomObject]@{\n                IPAddress = $ipAddress\n                Hostname = $hostname\n                MAC = $mac\n                Status = \"Online\"\n                ResponseTime = \"$($reply.RoundtripTime) ms\"\n                OpenPorts = ($openPorts -join \", \")\n                DeviceType = $deviceType\n                Shares = ($shares -join \", \")\n            }\n            \n            return $result\n        }\n        \n        return $null\n    ",
+            "IsScript": true,
+            "UseLocalScope": false,
+            "CommandOrigin": 0,
+            "IsEndOfStatement": false,
+            "MergeUnclaimedPreviousCommandResults": 0
+          }
+        ]
+      },
+      "Streams": {
+        "Error": [],
+        "Progress": [],
+        "Verbose": [],
+        "Debug": [],
+        "Warning": [],
+        "Information": []
+      },
+      "InstanceId": "faf62588-996b-4dee-b4e4-e32681ae79ab",
+      "InvocationStateInfo": {
+        "State": 4,
+        "Reason": null
+      },
+      "IsNested": false,
+      "HadErrors": false,
+      "Runspace": null,
+      "RunspacePool": {
+        "InstanceId": "49cdd842-6c89-4c62-9fba-b3407e933c20",
+        "IsDisposed": true,
+        "RunspacePoolStateInfo": {
+          "State": 3,
+          "Reason": null
+        },
+        "InitialSessionState": null,
+        "ConnectionInfo": null,
+        "CleanupInterval": {
+          "Ticks": 9000000000,
+          "Days": 0,
+          "Hours": 0,
+          "Milliseconds": 0,
+          "Microseconds": 0,
+          "Nanoseconds": 0,
+          "Minutes": 15,
+          "Seconds": 0,
+          "TotalDays": 0.010416666666666666,
+          "TotalHours": 0.25,
+          "TotalMilliseconds": 900000.0,
+          "TotalMicroseconds": 900000000.0,
+          "TotalNanoseconds": 900000000000.0,
+          "TotalMinutes": 15.0,
+          "TotalSeconds": 900.0
+        },
+        "RunspacePoolAvailability": 0,
+        "ThreadOptions": 0,
+        "ApartmentState": 2
+      },
+      "IsRunspaceOwner": false,
+      "HistoryString": null
+    },
+    {
+      "Commands": {
+        "Commands": [
+          {
+            "Parameters": "System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter",
+            "CommandText": "\n        param (\n            [string]$ipAddress,\n            [int]$timeout,\n            [bool]$scanPorts,\n            [bool]$discoverShares,\n            [array]$ports,\n            [hashtable]$serviceDict,\n            [string]$gateway\n        )\n\n        # Define Get-DeviceType function within the scriptblock scope\n        function Get-DeviceType {\n            param (\n                [string]$ip,\n                [array]$openPorts = @(),\n                [string]$hostname = \"\",\n                [string]$gw = \"\"\n            )\n\n            # Initialize with Unknown\n            $deviceType = \"Unknown\"\n            $osType = \"Unknown\"\n            $deviceRole = \"Unknown\"\n\n            # Check if it's the gateway\n            if ($ip -eq $gw) {\n                return \"Router/Gateway\"\n            }\n\n            # Advanced port pattern recognition\n            $portSignatures = @{\n                \"WebServer\" = @(80, 443, 8080, 8443)\n                \"ProxyServer\" = @(3128, 8080, 8118)\n                \"FileServer\" = @(139, 445, 2049)\n                \"MailServer\" = @(25, 110, 143, 465, 587, 993, 995)\n                \"DatabaseServer\" = @(1433, 1521, 3306, 5432)\n                \"DirectoryServer\" = @(389, 636, 88)\n                \"RemoteAccess\" = @(22, 23, 3389, 5900)\n                \"MediaServer\" = @(1900, 8096, 32469)\n                \"IoT\" = @(1883, 8883, 5683)\n                \"VoIP\" = @(5060, 5061)\n                \"PrintServer\" = @(515, 631, 9100)\n                \"MonitoringServer\" = @(161, 162, 199)\n            }\n\n            # OS detection by port patterns\n            $osSignatures = @{\n                \"Windows\" = @(135, 139, 445, 3389, 5985)\n                \"Linux\" = @(22, 111, 2049)\n                \"macOS\" = @(548, 5000, 7000)\n                \"Network\" = @(22, 23, 161, 162, 443, 830)\n            }\n\n            # Identify device role based on open ports\n            foreach ($signature in $portSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $deviceRole = $signature.Key\n                    break\n                }\n            }\n\n            # Identify OS based on open ports\n            foreach ($signature in $osSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $osType = $signature.Key\n                    break\n                }\n            }\n\n            # Special case checks\n            if ($openPorts -contains 80 -and $openPorts -contains 443) {\n                if ($openPorts -contains 8080 -or $openPorts -contains 8443) {\n                    $deviceRole = \"WebServer\"\n                } else {\n                    $deviceRole = \"Web-enabled Device\"\n                }\n            }\n\n            # Enhanced hostname analysis\n            if ($hostname -ne \"Unknown\" -and $hostname -ne \"\") {\n                $lowercaseHostname = $hostname.ToLower()\n\n                if ($lowercaseHostname -match \"router|gateway|ap|accesspoint|wifi|ubnt|unifi|mikrotik|cisco|juniper|tplink|dlink|netgear|asus\") {\n                    $deviceRole = \"NetworkDevice\"\n                    $osType = \"Network\"\n                }\n\n                if ($lowercaseHostname -match \"printer|hpprinter|epson|canon|brother|lexmark|zebra|dymo|print|mfp\") {\n                    $deviceRole = \"Printer\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"cam|camera|ipcam|nvr|dvr|dahua|hikvision|axis|bosch|cctv|surveillan|security\") {\n                    $deviceRole = \"Camera\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"tv|roku|firetv|appletv|chromecast|shield|media|smart-tv|smarttv|samsung|lg|sony|philips|hisense\") {\n                    $deviceRole = \"MediaDevice\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"phone|iphone|android|ipad|tablet|mobile|pixel|galaxy|oneplus|xiaomi\") {\n                    $deviceRole = \"MobileDevice\"\n                    if ($lowercaseHostname -match \"iphone|ipad|ipod\") {\n                        $osType = \"iOS\"\n                    }\n                    elseif ($lowercaseHostname -match \"android|pixel|galaxy|oneplus|xiaomi\") {\n                        $osType = \"Android\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"server|srv|dc|domain|ad|exchange|sql|web|mail|dns|dhcp|ftp|app|backup|db\") {\n                    $deviceRole = \"Server\"\n                    if ($lowercaseHostname -match \"win\") {\n                        $osType = \"Windows\"\n                    }\n                    elseif ($lowercaseHostname -match \"lnx|linux|ubuntu|debian|centos|rhel|fedora\") {\n                        $osType = \"Linux\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"iot|smart|nest|hue|echo|alexa|google-home|ring|blink|wyze|eufy\") {\n                    $deviceRole = \"IoT\"\n                    $osType = \"Embedded\"\n                }\n            }\n\n            # Combine OS and role for detailed device type\n            if ($osType -ne \"Unknown\" -and $deviceRole -ne \"Unknown\") {\n                $deviceType = \"$osType $deviceRole\"\n            }\n            elseif ($osType -ne \"Unknown\") {\n                $deviceType = $osType\n            }\n            elseif ($deviceRole -ne \"Unknown\") {\n                $deviceType = $deviceRole\n            }\n\n            return $deviceType\n        }\n\n        # Ping the IP to check if it's active\n        $ping = New-Object System.Net.NetworkInformation.Ping\n        $reply = $ping.Send($ipAddress, $timeout)\n        \n        if ($reply.Status -eq 'Success') {\n            # Try to get hostname\n            try {\n                $hostname = [System.Net.Dns]::GetHostEntry($ipAddress).HostName\n            } catch {\n                $hostname = \"Unknown\"\n            }\n            \n            # Try to get MAC address using multiple methods\n            $mac = \"Unknown\"\n            try {\n                # Method 1: Try ARP table\n                $arp = arp -a $ipAddress 2>$null | Select-String $ipAddress\n                if ($arp -match '([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})') {\n                    $mac = $matches[0].ToUpper()\n                }\n                # Method 2: Try Get-NetNeighbor (Windows PowerShell 4.0+)\n                if ($mac -eq \"Unknown\") {\n                    $neighbor = Get-NetNeighbor -IPAddress $ipAddress -ErrorAction SilentlyContinue 2>$null\n                    if ($neighbor -and $neighbor.LinkLayerAddress) {\n                        $mac = $neighbor.LinkLayerAddress.ToUpper()\n                    }\n                }\n            } catch {\n                # Keep as \"Unknown\" if all methods fail\n            }\n            \n            $openPorts = @()\n            $openPortNumbers = @()\n            \n            if ($scanPorts) {\n                foreach ($port in $ports) {\n                    $tcpClient = New-Object System.Net.Sockets.TcpClient\n                    try {\n                        $connectResult = $tcpClient.BeginConnect($ipAddress, $port, $null, $null)\n                        $connected = $connectResult.AsyncWaitHandle.WaitOne([Math]::Min(200, $timeout), $false)\n                        \n                        if ($connected -and $tcpClient.Connected) {\n                            $service = \"Unknown\"\n                            if ($serviceDict -ne $null -and $port -ne $null -and $serviceDict.ContainsKey($port)) { \n                                $service = $serviceDict[$port] \n                            }\n                            $openPorts += \"$port ($service)\"\n                            $openPortNumbers += $port\n                        }\n                    } catch {\n                        # Connection failed, port is closed or filtered\n                    } finally {\n                        if ($tcpClient.Connected) { $tcpClient.Close() }\n                    }\n                }\n            }\n            \n            # Determine device type\n            $deviceType = Get-DeviceType -ip $ipAddress -openPorts $openPortNumbers -hostname $hostname -gw $gateway\n            \n            # Discover network shares\n            $shares = @()\n            if ($discoverShares -and ($openPortNumbers -contains 445 -or $openPortNumbers -contains 139)) {\n                try {\n                    $netView = net view $ipAddress 2>$null | Select-String -Pattern \"^\\\\.*\" | ForEach-Object { $_.ToString().Trim() }\n                    foreach ($share in $netView) {\n                        if ($share -match \"\\\\\\\\.*\\\\(.*)\") {\n                            $shareName = $matches[1]\n                            if ($shareName -notmatch \"IPC\\$|ADMIN\\$|.*\\$$\") {\n                                $shares += $shareName\n                            }\n                        }\n                    }\n                } catch {\n                    # Do nothing if shares can't be enumerated\n                }\n            }\n            \n            # Create object with results\n            $result = [PSCustomObject]@{\n                IPAddress = $ipAddress\n                Hostname = $hostname\n                MAC = $mac\n                Status = \"Online\"\n                ResponseTime = \"$($reply.RoundtripTime) ms\"\n                OpenPorts = ($openPorts -join \", \")\n                DeviceType = $deviceType\n                Shares = ($shares -join \", \")\n            }\n            \n            return $result\n        }\n        \n        return $null\n    ",
+            "IsScript": true,
+            "UseLocalScope": false,
+            "CommandOrigin": 0,
+            "IsEndOfStatement": false,
+            "MergeUnclaimedPreviousCommandResults": 0
+          }
+        ]
+      },
+      "Streams": {
+        "Error": [],
+        "Progress": [],
+        "Verbose": [],
+        "Debug": [],
+        "Warning": [],
+        "Information": []
+      },
+      "InstanceId": "faf62588-996b-4dee-b4e4-e32681ae79ab",
+      "InvocationStateInfo": {
+        "State": 4,
+        "Reason": null
+      },
+      "IsNested": false,
+      "HadErrors": false,
+      "Runspace": null,
+      "RunspacePool": {
+        "InstanceId": "49cdd842-6c89-4c62-9fba-b3407e933c20",
+        "IsDisposed": true,
+        "RunspacePoolStateInfo": {
+          "State": 3,
+          "Reason": null
+        },
+        "InitialSessionState": null,
+        "ConnectionInfo": null,
+        "CleanupInterval": {
+          "Ticks": 9000000000,
+          "Days": 0,
+          "Hours": 0,
+          "Milliseconds": 0,
+          "Microseconds": 0,
+          "Nanoseconds": 0,
+          "Minutes": 15,
+          "Seconds": 0,
+          "TotalDays": 0.010416666666666666,
+          "TotalHours": 0.25,
+          "TotalMilliseconds": 900000.0,
+          "TotalMicroseconds": 900000000.0,
+          "TotalNanoseconds": 900000000000.0,
+          "TotalMinutes": 15.0,
+          "TotalSeconds": 900.0
+        },
+        "RunspacePoolAvailability": 0,
+        "ThreadOptions": 0,
+        "ApartmentState": 2
+      },
+      "IsRunspaceOwner": false,
+      "HistoryString": null
+    },
+    {
+      "Commands": {
+        "Commands": [
+          {
+            "Parameters": "System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter",
+            "CommandText": "\n        param (\n            [string]$ipAddress,\n            [int]$timeout,\n            [bool]$scanPorts,\n            [bool]$discoverShares,\n            [array]$ports,\n            [hashtable]$serviceDict,\n            [string]$gateway\n        )\n\n        # Define Get-DeviceType function within the scriptblock scope\n        function Get-DeviceType {\n            param (\n                [string]$ip,\n                [array]$openPorts = @(),\n                [string]$hostname = \"\",\n                [string]$gw = \"\"\n            )\n\n            # Initialize with Unknown\n            $deviceType = \"Unknown\"\n            $osType = \"Unknown\"\n            $deviceRole = \"Unknown\"\n\n            # Check if it's the gateway\n            if ($ip -eq $gw) {\n                return \"Router/Gateway\"\n            }\n\n            # Advanced port pattern recognition\n            $portSignatures = @{\n                \"WebServer\" = @(80, 443, 8080, 8443)\n                \"ProxyServer\" = @(3128, 8080, 8118)\n                \"FileServer\" = @(139, 445, 2049)\n                \"MailServer\" = @(25, 110, 143, 465, 587, 993, 995)\n                \"DatabaseServer\" = @(1433, 1521, 3306, 5432)\n                \"DirectoryServer\" = @(389, 636, 88)\n                \"RemoteAccess\" = @(22, 23, 3389, 5900)\n                \"MediaServer\" = @(1900, 8096, 32469)\n                \"IoT\" = @(1883, 8883, 5683)\n                \"VoIP\" = @(5060, 5061)\n                \"PrintServer\" = @(515, 631, 9100)\n                \"MonitoringServer\" = @(161, 162, 199)\n            }\n\n            # OS detection by port patterns\n            $osSignatures = @{\n                \"Windows\" = @(135, 139, 445, 3389, 5985)\n                \"Linux\" = @(22, 111, 2049)\n                \"macOS\" = @(548, 5000, 7000)\n                \"Network\" = @(22, 23, 161, 162, 443, 830)\n            }\n\n            # Identify device role based on open ports\n            foreach ($signature in $portSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $deviceRole = $signature.Key\n                    break\n                }\n            }\n\n            # Identify OS based on open ports\n            foreach ($signature in $osSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $osType = $signature.Key\n                    break\n                }\n            }\n\n            # Special case checks\n            if ($openPorts -contains 80 -and $openPorts -contains 443) {\n                if ($openPorts -contains 8080 -or $openPorts -contains 8443) {\n                    $deviceRole = \"WebServer\"\n                } else {\n                    $deviceRole = \"Web-enabled Device\"\n                }\n            }\n\n            # Enhanced hostname analysis\n            if ($hostname -ne \"Unknown\" -and $hostname -ne \"\") {\n                $lowercaseHostname = $hostname.ToLower()\n\n                if ($lowercaseHostname -match \"router|gateway|ap|accesspoint|wifi|ubnt|unifi|mikrotik|cisco|juniper|tplink|dlink|netgear|asus\") {\n                    $deviceRole = \"NetworkDevice\"\n                    $osType = \"Network\"\n                }\n\n                if ($lowercaseHostname -match \"printer|hpprinter|epson|canon|brother|lexmark|zebra|dymo|print|mfp\") {\n                    $deviceRole = \"Printer\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"cam|camera|ipcam|nvr|dvr|dahua|hikvision|axis|bosch|cctv|surveillan|security\") {\n                    $deviceRole = \"Camera\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"tv|roku|firetv|appletv|chromecast|shield|media|smart-tv|smarttv|samsung|lg|sony|philips|hisense\") {\n                    $deviceRole = \"MediaDevice\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"phone|iphone|android|ipad|tablet|mobile|pixel|galaxy|oneplus|xiaomi\") {\n                    $deviceRole = \"MobileDevice\"\n                    if ($lowercaseHostname -match \"iphone|ipad|ipod\") {\n                        $osType = \"iOS\"\n                    }\n                    elseif ($lowercaseHostname -match \"android|pixel|galaxy|oneplus|xiaomi\") {\n                        $osType = \"Android\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"server|srv|dc|domain|ad|exchange|sql|web|mail|dns|dhcp|ftp|app|backup|db\") {\n                    $deviceRole = \"Server\"\n                    if ($lowercaseHostname -match \"win\") {\n                        $osType = \"Windows\"\n                    }\n                    elseif ($lowercaseHostname -match \"lnx|linux|ubuntu|debian|centos|rhel|fedora\") {\n                        $osType = \"Linux\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"iot|smart|nest|hue|echo|alexa|google-home|ring|blink|wyze|eufy\") {\n                    $deviceRole = \"IoT\"\n                    $osType = \"Embedded\"\n                }\n            }\n\n            # Combine OS and role for detailed device type\n            if ($osType -ne \"Unknown\" -and $deviceRole -ne \"Unknown\") {\n                $deviceType = \"$osType $deviceRole\"\n            }\n            elseif ($osType -ne \"Unknown\") {\n                $deviceType = $osType\n            }\n            elseif ($deviceRole -ne \"Unknown\") {\n                $deviceType = $deviceRole\n            }\n\n            return $deviceType\n        }\n\n        # Ping the IP to check if it's active\n        $ping = New-Object System.Net.NetworkInformation.Ping\n        $reply = $ping.Send($ipAddress, $timeout)\n        \n        if ($reply.Status -eq 'Success') {\n            # Try to get hostname\n            try {\n                $hostname = [System.Net.Dns]::GetHostEntry($ipAddress).HostName\n            } catch {\n                $hostname = \"Unknown\"\n            }\n            \n            # Try to get MAC address using multiple methods\n            $mac = \"Unknown\"\n            try {\n                # Method 1: Try ARP table\n                $arp = arp -a $ipAddress 2>$null | Select-String $ipAddress\n                if ($arp -match '([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})') {\n                    $mac = $matches[0].ToUpper()\n                }\n                # Method 2: Try Get-NetNeighbor (Windows PowerShell 4.0+)\n                if ($mac -eq \"Unknown\") {\n                    $neighbor = Get-NetNeighbor -IPAddress $ipAddress -ErrorAction SilentlyContinue 2>$null\n                    if ($neighbor -and $neighbor.LinkLayerAddress) {\n                        $mac = $neighbor.LinkLayerAddress.ToUpper()\n                    }\n                }\n            } catch {\n                # Keep as \"Unknown\" if all methods fail\n            }\n            \n            $openPorts = @()\n            $openPortNumbers = @()\n            \n            if ($scanPorts) {\n                foreach ($port in $ports) {\n                    $tcpClient = New-Object System.Net.Sockets.TcpClient\n                    try {\n                        $connectResult = $tcpClient.BeginConnect($ipAddress, $port, $null, $null)\n                        $connected = $connectResult.AsyncWaitHandle.WaitOne([Math]::Min(200, $timeout), $false)\n                        \n                        if ($connected -and $tcpClient.Connected) {\n                            $service = \"Unknown\"\n                            if ($serviceDict -ne $null -and $port -ne $null -and $serviceDict.ContainsKey($port)) { \n                                $service = $serviceDict[$port] \n                            }\n                            $openPorts += \"$port ($service)\"\n                            $openPortNumbers += $port\n                        }\n                    } catch {\n                        # Connection failed, port is closed or filtered\n                    } finally {\n                        if ($tcpClient.Connected) { $tcpClient.Close() }\n                    }\n                }\n            }\n            \n            # Determine device type\n            $deviceType = Get-DeviceType -ip $ipAddress -openPorts $openPortNumbers -hostname $hostname -gw $gateway\n            \n            # Discover network shares\n            $shares = @()\n            if ($discoverShares -and ($openPortNumbers -contains 445 -or $openPortNumbers -contains 139)) {\n                try {\n                    $netView = net view $ipAddress 2>$null | Select-String -Pattern \"^\\\\.*\" | ForEach-Object { $_.ToString().Trim() }\n                    foreach ($share in $netView) {\n                        if ($share -match \"\\\\\\\\.*\\\\(.*)\") {\n                            $shareName = $matches[1]\n                            if ($shareName -notmatch \"IPC\\$|ADMIN\\$|.*\\$$\") {\n                                $shares += $shareName\n                            }\n                        }\n                    }\n                } catch {\n                    # Do nothing if shares can't be enumerated\n                }\n            }\n            \n            # Create object with results\n            $result = [PSCustomObject]@{\n                IPAddress = $ipAddress\n                Hostname = $hostname\n                MAC = $mac\n                Status = \"Online\"\n                ResponseTime = \"$($reply.RoundtripTime) ms\"\n                OpenPorts = ($openPorts -join \", \")\n                DeviceType = $deviceType\n                Shares = ($shares -join \", \")\n            }\n            \n            return $result\n        }\n        \n        return $null\n    ",
+            "IsScript": true,
+            "UseLocalScope": false,
+            "CommandOrigin": 0,
+            "IsEndOfStatement": false,
+            "MergeUnclaimedPreviousCommandResults": 0
+          }
+        ]
+      },
+      "Streams": {
+        "Error": [],
+        "Progress": [],
+        "Verbose": [],
+        "Debug": [],
+        "Warning": [],
+        "Information": []
+      },
+      "InstanceId": "faf62588-996b-4dee-b4e4-e32681ae79ab",
+      "InvocationStateInfo": {
+        "State": 4,
+        "Reason": null
+      },
+      "IsNested": false,
+      "HadErrors": false,
+      "Runspace": null,
+      "RunspacePool": {
+        "InstanceId": "49cdd842-6c89-4c62-9fba-b3407e933c20",
+        "IsDisposed": true,
+        "RunspacePoolStateInfo": {
+          "State": 3,
+          "Reason": null
+        },
+        "InitialSessionState": null,
+        "ConnectionInfo": null,
+        "CleanupInterval": {
+          "Ticks": 9000000000,
+          "Days": 0,
+          "Hours": 0,
+          "Milliseconds": 0,
+          "Microseconds": 0,
+          "Nanoseconds": 0,
+          "Minutes": 15,
+          "Seconds": 0,
+          "TotalDays": 0.010416666666666666,
+          "TotalHours": 0.25,
+          "TotalMilliseconds": 900000.0,
+          "TotalMicroseconds": 900000000.0,
+          "TotalNanoseconds": 900000000000.0,
+          "TotalMinutes": 15.0,
+          "TotalSeconds": 900.0
+        },
+        "RunspacePoolAvailability": 0,
+        "ThreadOptions": 0,
+        "ApartmentState": 2
+      },
+      "IsRunspaceOwner": false,
+      "HistoryString": null
+    },
+    {
+      "Commands": {
+        "Commands": [
+          {
+            "Parameters": "System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter System.Management.Automation.Runspaces.CommandParameter",
+            "CommandText": "\n        param (\n            [string]$ipAddress,\n            [int]$timeout,\n            [bool]$scanPorts,\n            [bool]$discoverShares,\n            [array]$ports,\n            [hashtable]$serviceDict,\n            [string]$gateway\n        )\n\n        # Define Get-DeviceType function within the scriptblock scope\n        function Get-DeviceType {\n            param (\n                [string]$ip,\n                [array]$openPorts = @(),\n                [string]$hostname = \"\",\n                [string]$gw = \"\"\n            )\n\n            # Initialize with Unknown\n            $deviceType = \"Unknown\"\n            $osType = \"Unknown\"\n            $deviceRole = \"Unknown\"\n\n            # Check if it's the gateway\n            if ($ip -eq $gw) {\n                return \"Router/Gateway\"\n            }\n\n            # Advanced port pattern recognition\n            $portSignatures = @{\n                \"WebServer\" = @(80, 443, 8080, 8443)\n                \"ProxyServer\" = @(3128, 8080, 8118)\n                \"FileServer\" = @(139, 445, 2049)\n                \"MailServer\" = @(25, 110, 143, 465, 587, 993, 995)\n                \"DatabaseServer\" = @(1433, 1521, 3306, 5432)\n                \"DirectoryServer\" = @(389, 636, 88)\n                \"RemoteAccess\" = @(22, 23, 3389, 5900)\n                \"MediaServer\" = @(1900, 8096, 32469)\n                \"IoT\" = @(1883, 8883, 5683)\n                \"VoIP\" = @(5060, 5061)\n                \"PrintServer\" = @(515, 631, 9100)\n                \"MonitoringServer\" = @(161, 162, 199)\n            }\n\n            # OS detection by port patterns\n            $osSignatures = @{\n                \"Windows\" = @(135, 139, 445, 3389, 5985)\n                \"Linux\" = @(22, 111, 2049)\n                \"macOS\" = @(548, 5000, 7000)\n                \"Network\" = @(22, 23, 161, 162, 443, 830)\n            }\n\n            # Identify device role based on open ports\n            foreach ($signature in $portSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $deviceRole = $signature.Key\n                    break\n                }\n            }\n\n            # Identify OS based on open ports\n            foreach ($signature in $osSignatures.GetEnumerator()) {\n                $matchCount = 0\n                foreach ($port in $signature.Value) {\n                    if ($openPorts -contains $port) {\n                        $matchCount++\n                    }\n                }\n\n                if (($matchCount -ge 2) -or\n                    ($signature.Value.Count -gt 0 -and $matchCount -gt 0 -and ($matchCount / $signature.Value.Count) -ge 0.3)) {\n                    $osType = $signature.Key\n                    break\n                }\n            }\n\n            # Special case checks\n            if ($openPorts -contains 80 -and $openPorts -contains 443) {\n                if ($openPorts -contains 8080 -or $openPorts -contains 8443) {\n                    $deviceRole = \"WebServer\"\n                } else {\n                    $deviceRole = \"Web-enabled Device\"\n                }\n            }\n\n            # Enhanced hostname analysis\n            if ($hostname -ne \"Unknown\" -and $hostname -ne \"\") {\n                $lowercaseHostname = $hostname.ToLower()\n\n                if ($lowercaseHostname -match \"router|gateway|ap|accesspoint|wifi|ubnt|unifi|mikrotik|cisco|juniper|tplink|dlink|netgear|asus\") {\n                    $deviceRole = \"NetworkDevice\"\n                    $osType = \"Network\"\n                }\n\n                if ($lowercaseHostname -match \"printer|hpprinter|epson|canon|brother|lexmark|zebra|dymo|print|mfp\") {\n                    $deviceRole = \"Printer\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"cam|camera|ipcam|nvr|dvr|dahua|hikvision|axis|bosch|cctv|surveillan|security\") {\n                    $deviceRole = \"Camera\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"tv|roku|firetv|appletv|chromecast|shield|media|smart-tv|smarttv|samsung|lg|sony|philips|hisense\") {\n                    $deviceRole = \"MediaDevice\"\n                    $osType = \"Embedded\"\n                }\n\n                if ($lowercaseHostname -match \"phone|iphone|android|ipad|tablet|mobile|pixel|galaxy|oneplus|xiaomi\") {\n                    $deviceRole = \"MobileDevice\"\n                    if ($lowercaseHostname -match \"iphone|ipad|ipod\") {\n                        $osType = \"iOS\"\n                    }\n                    elseif ($lowercaseHostname -match \"android|pixel|galaxy|oneplus|xiaomi\") {\n                        $osType = \"Android\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"server|srv|dc|domain|ad|exchange|sql|web|mail|dns|dhcp|ftp|app|backup|db\") {\n                    $deviceRole = \"Server\"\n                    if ($lowercaseHostname -match \"win\") {\n                        $osType = \"Windows\"\n                    }\n                    elseif ($lowercaseHostname -match \"lnx|linux|ubuntu|debian|centos|rhel|fedora\") {\n                        $osType = \"Linux\"\n                    }\n                }\n\n                if ($lowercaseHostname -match \"iot|smart|nest|hue|echo|alexa|google-home|ring|blink|wyze|eufy\") {\n                    $deviceRole = \"IoT\"\n                    $osType = \"Embedded\"\n                }\n            }\n\n            # Combine OS and role for detailed device type\n            if ($osType -ne \"Unknown\" -and $deviceRole -ne \"Unknown\") {\n                $deviceType = \"$osType $deviceRole\"\n            }\n            elseif ($osType -ne \"Unknown\") {\n                $deviceType = $osType\n            }\n            elseif ($deviceRole -ne \"Unknown\") {\n                $deviceType = $deviceRole\n            }\n\n            return $deviceType\n        }\n\n        # Ping the IP to check if it's active\n        $ping = New-Object System.Net.NetworkInformation.Ping\n        $reply = $ping.Send($ipAddress, $timeout)\n        \n        if ($reply.Status -eq 'Success') {\n            # Try to get hostname\n            try {\n                $hostname = [System.Net.Dns]::GetHostEntry($ipAddress).HostName\n            } catch {\n                $hostname = \"Unknown\"\n            }\n            \n            # Try to get MAC address using multiple methods\n            $mac = \"Unknown\"\n            try {\n                # Method 1: Try ARP table\n                $arp = arp -a $ipAddress 2>$null | Select-String $ipAddress\n                if ($arp -match '([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})') {\n                    $mac = $matches[0].ToUpper()\n                }\n                # Method 2: Try Get-NetNeighbor (Windows PowerShell 4.0+)\n                if ($mac -eq \"Unknown\") {\n                    $neighbor = Get-NetNeighbor -IPAddress $ipAddress -ErrorAction SilentlyContinue 2>$null\n                    if ($neighbor -and $neighbor.LinkLayerAddress) {\n                        $mac = $neighbor.LinkLayerAddress.ToUpper()\n                    }\n                }\n            } catch {\n                # Keep as \"Unknown\" if all methods fail\n            }\n            \n            $openPorts = @()\n            $openPortNumbers = @()\n            \n            if ($scanPorts) {\n                foreach ($port in $ports) {\n                    $tcpClient = New-Object System.Net.Sockets.TcpClient\n                    try {\n                        $connectResult = $tcpClient.BeginConnect($ipAddress, $port, $null, $null)\n                        $connected = $connectResult.AsyncWaitHandle.WaitOne([Math]::Min(200, $timeout), $false)\n                        \n                        if ($connected -and $tcpClient.Connected) {\n                            $service = \"Unknown\"\n                            if ($serviceDict -ne $null -and $port -ne $null -and $serviceDict.ContainsKey($port)) { \n                                $service = $serviceDict[$port] \n                            }\n                            $openPorts += \"$port ($service)\"\n                            $openPortNumbers += $port\n                        }\n                    } catch {\n                        # Connection failed, port is closed or filtered\n                    } finally {\n                        if ($tcpClient.Connected) { $tcpClient.Close() }\n                    }\n                }\n            }\n            \n            # Determine device type\n            $deviceType = Get-DeviceType -ip $ipAddress -openPorts $openPortNumbers -hostname $hostname -gw $gateway\n            \n            # Discover network shares\n            $shares = @()\n            if ($discoverShares -and ($openPortNumbers -contains 445 -or $openPortNumbers -contains 139)) {\n                try {\n                    $netView = net view $ipAddress 2>$null | Select-String -Pattern \"^\\\\.*\" | ForEach-Object { $_.ToString().Trim() }\n                    foreach ($share in $netView) {\n                        if ($share -match \"\\\\\\\\.*\\\\(.*)\") {\n                            $shareName = $matches[1]\n                            if ($shareName -notmatch \"IPC\\$|ADMIN\\$|.*\\$$\") {\n                                $shares += $shareName\n                            }\n                        }\n                    }\n                } catch {\n                    # Do nothing if shares can't be enumerated\n                }\n            }\n            \n            # Create object with results\n            $result = [PSCustomObject]@{\n                IPAddress = $ipAddress\n                Hostname = $hostname\n                MAC = $mac\n                Status = \"Online\"\n                ResponseTime = \"$($reply.RoundtripTime) ms\"\n                OpenPorts = ($openPorts -join \", \")\n                DeviceType = $deviceType\n                Shares = ($shares -join \", \")\n            }\n            \n            return $result\n        }\n        \n        return $null\n    ",
+            "IsScript": true,
+            "UseLocalScope": false,
+            "CommandOrigin": 0,
+            "IsEndOfStatement": false,
+            "MergeUnclaimedPreviousCommandResults": 0
+          }
+        ]
+      },
+      "Streams": {
+        "Error": [],
+        "Progress": [],
+        "Verbose": [],
+        "Debug": [],
+        "Warning": [],
+        "Information": []
+      },
+      "InstanceId": "faf62588-996b-4dee-b4e4-e32681ae79ab",
+      "InvocationStateInfo": {
+        "State": 4,
+        "Reason": null
+      },
+      "IsNested": false,
+      "HadErrors": false,
+      "Runspace": null,
+      "RunspacePool": {
+        "InstanceId": "49cdd842-6c89-4c62-9fba-b3407e933c20",
+        "IsDisposed": true,
+        "RunspacePoolStateInfo": {
+          "State": 3,
+          "Reason": null
+        },
+        "InitialSessionState": null,
+        "ConnectionInfo": null,
+        "CleanupInterval": {
+          "Ticks": 9000000000,
+          "Days": 0,
+          "Hours": 0,
+          "Milliseconds": 0,
+          "Microseconds": 0,
+          "Nanoseconds": 0,
+          "Minutes": 15,
+          "Seconds": 0,
+          "TotalDays": 0.010416666666666666,
+          "TotalHours": 0.25,
+          "TotalMilliseconds": 900000.0,
+          "TotalMicroseconds": 900000000.0,
+          "TotalNanoseconds": 900000000000.0,
+          "TotalMinutes": 15.0,
+          "TotalSeconds": 900.0
+        },
+        "RunspacePoolAvailability": 0,
+        "ThreadOptions": 0,
+        "ApartmentState": 2
+      },
+      "IsRunspaceOwner": false,
+      "HistoryString": null
+    },
+    {
+      "IPAddress": "127.0.0.1",
+      "Hostname": "localhost",
+      "MAC": "Unknown",
+      "Status": "Online",
+      "ResponseTime": "0 ms",
+      "OpenPorts": "",
+      "DeviceType": "Unknown",
+      "Shares": ""
+    }
+  ]
+}

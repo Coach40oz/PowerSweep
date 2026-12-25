@@ -1,6 +1,17 @@
-# PowerSweep 4.1
+# PowerSweep 4.2
 
 PowerSweep is an advanced PowerShell network discovery and security assessment tool designed to provide comprehensive network scanning capabilities with an enhanced, intuitive console interface.
+
+## 🔆 What's New in Version 4.2 (and Lite 1.2)
+
+- **One banner, no waiting**: the logo is drawn once at launch. Keys pressed too early no longer answer later prompts
+- **New scan engine**: hosts show up while the scan runs, `Esc` stops it and keeps what was found, and nothing keeps running after `Ctrl+C`
+- **Finds more**: silent addresses get a second ping, and devices on the local subnet that block ping are found through ARP
+- **Correct results**: only real hosts, the right MAC address for each, shares that are actually listed, exports that contain the hosts
+- **Comparing works**, also with JSON files written by version 4.1
+- **Runs as a normal user**, from a file in Windows PowerShell 5.1 too (4.1 failed to start there)
+- **New key `N`**: back to the local network range
+- **Changed**: device types have new, shorter names. In Lite the menu is letters only; the old numbers are gone
 
 ## 🔆 What's New in Version 4.1
 
@@ -27,7 +38,7 @@ PowerSweep is an advanced PowerShell network discovery and security assessment t
 - **Device Fingerprinting**: Identifies device types, operating systems, and roles based on open ports and hostnames
 - **Share Discovery**: Discovers open network shares on Windows devices
 - **Vulnerability Assessment**: Performs security assessment and provides recommendations
-- **Multithreaded Scanning**: Uses PowerShell runspaces for efficient parallel scanning
+- **Parallel Scanning**: Probes many addresses at once without starting threads or processes for each
 - **Enhanced UI**: Beautiful console interface with detailed progress and results
 - **Scan Profiles**: Quick, Full, and Security presets for different use cases
 - **Export Capabilities**: Save scan results as CSV or JSON
@@ -37,9 +48,9 @@ PowerSweep is an advanced PowerShell network discovery and security assessment t
 
 ## 📋 Requirements
 
-- Windows operating system
-- PowerShell 5.1 or higher
-- Administrator privileges (for full functionality)
+- Windows with Windows PowerShell 5.1 or PowerShell 7
+- No administrator rights needed
+- Full Language mode (on machines locked down with AppLocker or App Control the script says so and stops)
 
 ## 💻 Installation & Execution
 
@@ -49,37 +60,40 @@ You can run PowerSweep directly from GitHub with these commands:
 
 #### PowerSweep (Full Version)
 ```powershell
-# Launch PowerShell as Administrator and run:
 irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1 | iex
 ```
 
 #### PowerSweep Lite (Lightweight Version)
 ```powershell
-# Launch PowerShell as Administrator and run:
 irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/PowerSweeplite.ps1 | iex
+```
+
+On an old Windows PowerShell 5.1 system where the download fails with a connection error, run this first:
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = 'Tls12'
 ```
 
 ### Manual Download and Execution
 
-1. Download both PowerSweep.ps1 and PowerSweeplite.ps1 files to your computer
+1. Download `powersweep.ps1` or `PowerSweeplite.ps1` (each works on its own)
 
 2. Ensure PowerShell execution policy allows script execution
 ```powershell
 Set-ExecutionPolicy -ExecutionPolicy Bypass -Scope Process
 ```
 
-3. Run the script with administrator privileges
+3. Run the script
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\PowerSweep.ps1
+powershell -ExecutionPolicy Bypass -File .\powersweep.ps1
 ```
 
 ## 📖 How to Use
 
 ### Running PowerSweep
 
-1. Launch PowerShell as Administrator
-2. Execute using one of the methods above
-3. Navigate the menu using the keyboard
+1. Start it with one of the methods above
+2. Type a key from the menu and press Enter
+3. After a scan the results stay on screen; press Enter on an empty line to see the menu again
 
 ### Main Menu Options
 
@@ -91,9 +105,10 @@ PowerSweep offers an intuitive menu interface organized into sections:
 |--------|-------------|
 | S | Start network scan with current settings |
 | 1 | Load a scan profile (Quick, Full, or Security) |
-| 2 | Change IP range to custom values |
-| 3 | Configure timeout and thread count |
-| 4 | Set custom ports to scan |
+| 2 | Change the IP range: start and end, `192.168.1.0/24`, `192.168.1.10-192.168.1.50` or a single address |
+| 3 | Set timeout and number of parallel probes |
+| 4 | Set the ports to scan: `22,80,443` or `8000-8010`; `D` for the default list |
+| N | Go back to the range of the local network |
 
 **Feature Toggles:**
 
@@ -104,7 +119,7 @@ PowerSweep offers an intuitive menu interface organized into sections:
 | V | Toggle vulnerability scanning on/off |
 | E | Toggle CSV export on/off |
 | J | Toggle JSON export on/off |
-| P | Change export file path |
+| P | Change the export folder (default: Desktop) |
 
 **Tools:**
 
@@ -124,17 +139,17 @@ PowerSweep offers an intuitive menu interface organized into sections:
 
 ### Scan Profiles
 
-PowerSweep 4.1 includes three built-in scan profiles:
+PowerSweep includes three built-in scan profiles:
 
-| Profile | Timeout | Threads | Ports | Shares | Vulns | Use Case |
-|---------|---------|---------|-------|--------|-------|----------|
-| **Quick** | 200ms | 100 | No | No | No | Fast ping sweep to see what's online |
-| **Full** | 500ms | 50 | Yes (29) | Yes | Yes | Comprehensive network assessment |
-| **Security** | 1000ms | 30 | Yes (29) | Yes | Yes | Security audit with extended port list |
+| Profile | Timeout | Parallel probes | Ports | Shares | Vulns | Use Case |
+|---------|---------|-----------------|-------|--------|-------|----------|
+| **Quick** | 200ms | 256 | No | No | No | Fast ping sweep to see what's online |
+| **Full** | 500ms | 128 | Yes (29) | Yes | Yes | Comprehensive network assessment |
+| **Security** | 1000ms | 64 | Yes (35) | Yes | Yes | Security audit with extended port list |
 
 ### Export Formats
 
-PowerSweep supports three export formats:
+PowerSweep writes two export formats, as `PowerSweep_<date>_<time>.csv` or `.json`. Existing files are never overwritten:
 
 - **CSV**: Tabular data for spreadsheets and databases
 - **JSON**: Structured data for automation, scripting, and tool integration
@@ -154,7 +169,9 @@ Track network changes over time:
 1. Run a scan with JSON export enabled (`J` to toggle)
 2. Wait a period of time, then scan again
 3. Press `C` and provide the path to the previous JSON file
-4. See new hosts, removed hosts, and configuration changes
+4. See new hosts, removed hosts, and changes in ports, name, MAC address and shares
+
+Only addresses and ports that both scans covered are compared.
 
 ### Saving & Loading Configuration
 
@@ -203,9 +220,9 @@ irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1 |
 
 PowerSweep uses multiple techniques to determine device types:
 
-- Port patterns: Identifies common service combinations (e.g., ports 80+443 indicate a web server)
-- Hostname analysis: Checks for keywords that indicate device function
-- Service fingerprinting: Examines open services to determine OS and device role
+- Hostname analysis: whole words in the host name (not in the domain) that say what the device is
+- Port patterns: typical combinations, such as Kerberos and LDAP on a domain controller
+- Default gateway: always shown as Router/Gateway
 
 ### Improved Vulnerability Assessment
 
@@ -221,19 +238,16 @@ Each finding includes:
 - Severity rating (High, Medium, Low)
 - Description of the issue
 - Specific recommendation to address the vulnerability
-- Industry standards and reference information
+- Reference information (in the JSON export)
+
+On screen, findings are grouped: each recommendation is printed once, with all hosts it applies to.
 
 ### Color Coding
 
 PowerSweep uses color to help identify important information:
 
-- Green: IP addresses, successful operations
-- Red: High severity issues, errors
-- Yellow: Medium severity issues, warnings
-- Cyan: System information, headings
-- Magenta: Network devices, section titles
-- Blue: Windows systems
-- White: General information
+- Red, yellow, cyan: findings of high, medium and low severity
+- Device types: magenta for routers and network devices, red for servers and NAS, cyan for Windows, yellow for Linux, dark yellow for printers, dark cyan for cameras, green for web devices, white for the rest
 
 ## 🛠️ Advanced Features
 
@@ -241,16 +255,13 @@ PowerSweep uses color to help identify important information:
 
 The progress bar provides:
 - Percentage completion
-- Scan rate (IPs/second)
+- Scan rate (addresses per second)
 - Estimated time remaining
-- Visual indicator of progress
+- What the scan is doing right now (finding hosts, names, ports, shares)
 
 ### Real-time Discovery Notifications
 
-As hosts are discovered, PowerSweep immediately displays:
-- Device IP and hostname
-- Color-coded device type
-- Response time
+As hosts answer, PowerSweep prints their IP address, name and response time. The device type is shown in the results table, because it also depends on the open ports.
 
 ### Default Port List
 
@@ -260,18 +271,19 @@ PowerSweep scans these common ports by default (or use option 4 to set custom po
 
 The Security profile adds: 1521, 5432, 5985, 5986, 6379, 27017
 
-### Thread Management
+### Parallel Probes
 
-Adjust the thread count based on your system's capabilities:
-- Higher thread counts = faster scanning but more resource usage
-- Lower thread counts = slower scanning but less system impact
+The number of addresses probed at the same time (default 128, up to 512):
+- Higher = faster on large ranges
+- Lower = gentler on slow links and small devices
 
 ## ⚠️ Known Issues
 
-- **MAC Address Detection**: Requires administrator privileges; will show as "Unknown" otherwise.
-- **Share Discovery**: May not work on non-Windows devices or without proper authentication.
-- **Device Type Detection Accuracy**: May incorrectly identify devices with unusual port configurations.
-- **Large Network Scanning**: Very large networks (>10,000 hosts) may experience memory pressure during scanning.
+- **MAC addresses and devices that block ping**: can only be found on networks this computer is directly connected to. Behind a router, only hosts that answer ping are listed.
+- **Large ranges**: Windows remembers only a few hundred neighbors. On ranges larger than a /24, MAC addresses and devices that block ping may be incomplete; scan in /24 parts for full detail.
+- **More than 10,000 addresses**: PowerSweep shows an estimate and asks before it starts.
+- **Share Discovery**: Windows only. Shows what the current user may list; many servers refuse.
+- **Device Type Detection Accuracy**: An educated guess from name and ports.
 
 ## 🔒 Security Note
 
@@ -279,10 +291,11 @@ This tool is intended for legitimate network administration and security assessm
 
 ## ✅ Troubleshooting
 
-- **CSV/JSON Export Issues**: If you encounter problems exporting to the Desktop, the script will offer to save to Documents instead.
-- **No Devices Found**: Check network connectivity and firewall settings. Try increasing the timeout value.
-- **Slow Scanning**: Reduce thread count to lower system impact or increase it to speed up scanning.
-- **Error Messages**: Most "Connection Failed" messages are normal and indicate hosts are not active or are blocking scans.
+- **CSV/JSON Export Issues**: If the export folder cannot be written, the script says why and asks for another one.
+- **No Devices Found**: Check network connectivity and the range (`N` goes back to the local network). Try increasing the timeout value.
+- **"Could not probe the network"**: The pings could not be sent. The network is down or a local firewall blocks them.
+- **Slow Scanning**: Raise the number of parallel probes, or turn off port scanning (`T`) and share discovery (`H`).
+- **The Window Freezes**: A click into a classic console window selects text and pauses everything in it (the title bar starts with "Select"). Press `Esc` or `Enter` to continue.
 - **Missing Device Types**: The script uses multiple detection methods; however, some devices may not be identifiable based on available information.
 - **Config Not Loading**: Ensure the config file is valid JSON. Delete `~/.powersweep/config.json` to reset.
 
@@ -294,7 +307,7 @@ PowerSweep Lite is a minimal, lightweight network scanner for quickly discoverin
 
 - **Simplified Network Discovery**: Finds active hosts on your network with minimal overhead
 - **Basic Device Identification**: Identifies common device types based on hostname patterns
-- **Multithreaded Scanning**: Fast parallel processing for quick results
+- **Parallel Scanning**: The same scan engine as the full version
 - **Clean Visual Interface**: Colorful, easy-to-read console output
 - **Direct Result Display**: Shows results in a simple table format
 
@@ -302,15 +315,23 @@ PowerSweep Lite is a minimal, lightweight network scanner for quickly discoverin
 
 Run directly from GitHub:
 ```powershell
-# Launch PowerShell as Administrator and run:
 irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/PowerSweeplite.ps1 | iex
 ```
 
 Or download and execute:
-1. Download the PowerSweep-Lite.ps1 file
-2. Run PowerShell as Administrator (recommended)
-3. Navigate to the directory containing the script
-4. Execute: `.\PowerSweep-Lite.ps1`
+1. Download `PowerSweeplite.ps1`
+2. Run `powershell -ExecutionPolicy Bypass -File .\PowerSweeplite.ps1`
+
+## Menu
+
+| Option | Description |
+|--------|-------------|
+| S | Start the scan (`Esc` stops it) |
+| C | Custom IP range |
+| T | Timeout and number of parallel probes |
+| N | Back to the range of the local network |
+| H | Help |
+| Q | Quit |
 
 ## Key Differences from PowerSweep Full
 
@@ -320,6 +341,17 @@ Or download and execute:
 - **No Vulnerability Assessment**: No security checks performed
 - **No Export Functionality**: Results are displayed directly in the console
 - **Simplified Menu**: Only includes essential options
+
+# Development
+
+The region `PowerSweep.Core` is identical in both scripts: change it in both. The source is plain ASCII without a BOM on purpose. Windows PowerShell 5.1 misreads other files, and a BOM breaks `irm | iex`.
+
+Run the tests (they send nothing beyond this computer):
+```powershell
+Install-Module Pester -RequiredVersion 5.7.1 -Force -SkipPublisherCheck -Scope CurrentUser
+Install-Module PSScriptAnalyzer -Scope CurrentUser
+Invoke-Pester ./tests
+```
 
 ## License
 

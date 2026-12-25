@@ -1,0 +1,85 @@
+{
+  "Vulnerabilities": [
+    {
+      "IPAddress": "192.168.1.20",
+      "Hostname": "fs01.corp.local",
+      "DeviceType": "Windows FileServer",
+      "Vulnerabilities": [
+        {
+          "Severity": "Medium",
+          "Type": "Remote Access",
+          "Description": "RDP service exposed (port 3389).",
+          "Recommendation": "Restrict RDP access with firewall rules, use strong passwords and Network Level Authentication (NLA)",
+          "References": "CIS Controls 4.5, NIST SP 800-46"
+        },
+        {
+          "Severity": "Medium",
+          "Type": "File Sharing",
+          "Description": "SMB service exposed (port 445).",
+          "Recommendation": "Restrict SMB access with firewall rules, disable SMBv1, apply latest patches",
+          "References": "MS17-010, CVE-2017-0143 to CVE-2017-0148"
+        },
+        {
+          "Severity": "High",
+          "Type": "Excessive Exposure",
+          "Description": "Open network shares detected: Finance, Public",
+          "Recommendation": "Review and secure shared folders with appropriate permissions",
+          "References": "CIS Controls 13.4, NIST SP 800-53 AC-3, AC-6"
+        }
+      ]
+    },
+    {
+      "IPAddress": "192.168.1.3",
+      "Hostname": "Unknown",
+      "DeviceType": "Unknown",
+      "Vulnerabilities": [
+        {
+          "Severity": "High",
+          "Type": "Insecure Protocol",
+          "Description": "Telnet service detected (port 23). Telnet transmits credentials in cleartext.",
+          "Recommendation": "Replace with SSH (port 22)",
+          "References": "CIS Controls 4.5, NIST SP 800-53 IA-2(1)"
+        }
+      ]
+    }
+  ],
+  "ScanMetadata": {
+    "Version": "4.1",
+    "TotalHosts": 3,
+    "Tool": "PowerSweep",
+    "VulnerabilitiesFound": 2,
+    "ScanDate": "2026-12-25 08:23:39"
+  },
+  "Hosts": [
+    {
+      "IPAddress": "192.168.1.20",
+      "Hostname": "fs01.corp.local",
+      "MAC": "AA-BB-CC-00-00-20",
+      "Status": "Online",
+      "ResponseTime": "2 ms",
+      "OpenPorts": "139 (NetBIOS), 445 (SMB), 3389 (RDP)",
+      "DeviceType": "Windows FileServer",
+      "Shares": "Finance, Public"
+    },
+    {
+      "IPAddress": "192.168.1.3",
+      "Hostname": "Unknown",
+      "MAC": "Unknown",
+      "Status": "Online",
+      "ResponseTime": "11 ms",
+      "OpenPorts": "23 (Telnet)",
+      "DeviceType": "Unknown",
+      "Shares": ""
+    },
+    {
+      "IPAddress": "192.168.1.100",
+      "Hostname": "Unknown",
+      "MAC": "Unknown",
+      "Status": "Online",
+      "ResponseTime": "1 ms",
+      "OpenPorts": "",
+      "DeviceType": "Unknown",
+      "Shares": ""
+    }
+  ]
+}

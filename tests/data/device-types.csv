@@ -1,0 +1,329 @@
+Set,Id,Hostname,IsGateway,Ports,Expected,Accept,Weak
+corpus,G01,router.asus.com,1,53 80 8443,Router/Gateway,^Router/Gateway$,^Unknown$
+corpus,G02,Unknown,1,53 80 443,Router/Gateway,^Router/Gateway$,^Unknown$
+corpus,G03,UDM-Pro.localdomain,1,22 53 80 443 8080 8443,Router/Gateway,^Router/Gateway$,^Unknown$
+corpus,G04,fritz.box,1,53 80 443 5060,Router/Gateway,^Router/Gateway$,^Unknown$
+corpus,P01,DESKTOP-7F3K2LQ.lan,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P02,LAPTOP-9QH4T2RV.home,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P03,DESKTOP-4ADC2TV,0,,Windows PC,^(Windows )?PC$|^Windows$|^Workstation$,^Unknown$|^PC$|^Workstation$
+corpus,P04,LAPTOP-5KD82HQP.fios-router.home,0,,Windows PC,^(Windows )?PC$|^Windows$|^Workstation$,^Unknown$|^PC$|^Workstation$
+corpus,P05,ACCT-PC07.corp.contoso.com,0,135 139 445 3389,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P06,RECEPTION-PC.smithdental.local,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P07,THINKPAD-X1.lan,0,135 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P08,ENGINEERING-WS3.acme.com,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P09,BRADS-PC.lan,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P10,Unknown,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+corpus,P11,Unknown,0,3389,Windows,^Windows( PC| Server)?$,^Unknown$
+corpus,P12,DESKTOP-M3N8PQ1.attlocal.net,0,,Windows PC,^(Windows )?PC$|^Windows$|^Workstation$,^Unknown$|^PC$|^Workstation$
+corpus,P13,FRONTDESK.capitaldental.local,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+corpus,P14,WS-ACCOUNTING-02.ad.contoso.com,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P15,PC-042.domain.local,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P16,DESKTOP-K2J9XQ7.localdomain,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P17,HP-ELITEBOOK-840,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$
+corpus,P18,SURFACE-PRO-7.lan,0,,Windows PC,^(Windows )?PC$|^Windows$|^Workstation$,^Unknown$|^PC$|^Workstation$
+corpus,P19,MEDIA-PC.lan,0,135 139 445 3389,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P20,KIOSK-LOBBY.contoso.local,0,135,Windows,^Windows( PC)?$,^Unknown$
+corpus,P21,JOHNS-LAPTOP.lan,0,,PC,^(Windows )?PC$|^Windows$|^Workstation$,^Unknown$
+corpus,P22,ASUS-ZENBOOK.lan,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+corpus,P23,CAMERON-PC.lan,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P24,ERNEST-PC.lan,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,P25,BLUEPRINT-WS1.archfirm.local,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,S01,DC01.corp.contoso.com,0,53 88 135 139 389 445 464 593 636 3268 3269 3389 5985 9389,Directory Server,^Domain Controller$|^(Windows )?(Directory ?)?Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S02,Unknown,0,53 88 135 139 389 445 464 593 636 3268 3269 3389,Directory Server,^Domain Controller$|^(Windows )?(Directory ?)?Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S03,SRV-FILE01.contoso.local,0,135 139 445 3389 5985,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S04,SQL01.corp.contoso.com,0,135 139 445 1433 3389 5985,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S05,EXCH01.contoso.local,0,25 80 110 135 139 143 443 445 587 993 995 3389,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S06,HV-HOST01.contoso.local,0,135 139 445 2179 3389 5985,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S07,WEB01.contoso.com,0,80 135 443 445 3389,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S08,TS01.contoso.local,0,135 139 445 3389,Windows,^Windows( PC)?$|^Windows \w*Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S09,PRINTSRV01.contoso.local,0,135 139 445 515 3389,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S10,BACKUP01.contoso.local,0,135 139 445 3389 9392,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S11,APP-SRV-02.corp.contoso.com,0,80 135 139 443 445 3389,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S12,WIN-8KJ2H3LQ9PD,0,135 139 445 3389 5985,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S13,FS02.contoso.local,0,22 135 139 445 3389,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S14,Unknown,0,22 135 139 445 3389 5985,Windows,^Windows( PC)?$|^Windows \w*Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S15,Unknown,0,135 139 445 1433 3389,Database Server,^(Windows )?(Database ?)?Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S16,SERVER2019.smithlaw.local,0,53 88 135 139 389 445 636 3389,Directory Server,^Domain Controller$|^(Windows )?(Directory ?)?Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,S17,HYPERV02.contoso.local,0,135 139 445 2179 3389 5985,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+corpus,L01,ubuntu-server.lan,0,22,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L02,debian-web01.example.com,0,22 80 443,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L03,raspberrypi.local,0,22,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L04,pihole.lan,0,22 53 80,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L05,docker01.lan,0,22 80 443 8080 9000,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L06,Unknown,0,22,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L07,Unknown,0,22 80 443,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L08,nextcloud.home.arpa,0,22 80 443,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L09,gitlab.corp.contoso.com,0,22 80 443,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L10,mysql-db01.internal,0,22 3306,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L11,Unknown,0,22 3306,Database Server,^(Linux |Windows )?Database ?Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L12,centos7-build.dev.acme.com,0,22,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L13,zabbix-monitoring.corp.contoso.com,0,22 80 443 10050 10051,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L14,jenkins.dev.acme.com,0,22 8080,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L15,tomcat-app01.internal,0,22 8080 8443,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L16,samba.lan,0,22 139 445,File Server,^(Linux )?File ?Server$|^NAS$,^Unknown$|^Linux$
+corpus,L17,PLEX-MEDIASERVER.lan,0,22 32400,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L18,mail.contoso.com,0,22 25 80 443 587 993,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,L19,Unknown,0,22 111 2049,File Server,^(Linux |Windows )?File ?Server$|^NAS$,^Unknown$|^Linux$
+corpus,M01,Johns-MacBook-Pro.local,0,,macOS,^(macOS|Mac)$,^Unknown$
+corpus,M02,Camerons-MacBook-Air.lan,0,,macOS,^(macOS|Mac)$,^Unknown$
+corpus,M03,iMac.lan,0,22 88 445 5900,macOS,^(macOS|Mac)$,^Unknown$
+corpus,M04,Mac-mini.local,0,22 5900,macOS,^(macOS|Mac)$,^Unknown$
+corpus,M05,Admins-MacBook-Pro.local,0,445 5000 7000,macOS,^(macOS|Mac)$,^Unknown$
+corpus,M06,Mac-Studio.lan,0,5000 7000,macOS,^(macOS|Mac)$,^Unknown$
+corpus,M07,Unknown,0,88 445 5900,macOS,^(macOS|Mac)$,^Unknown$|^File ?Server$
+corpus,R01,HP-LaserJet-M404.lan,0,80 443 515 631 8080 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R02,NPI8DAD3C.lan,0,80 443 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R03,BRN001BA9A1B2C3.lan,0,21 23 80 443 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R04,EPSON3F2A1B.home,0,80 443 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R05,Canon-iR-ADV-C5535.contoso.local,0,80 443 515 631 8000 8443 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R06,Office-Printer.lan,0,80 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R07,RICOH-MP-C3004.contoso.local,0,21 23 80 139 443 445 514 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R08,Unknown,0,9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R09,Unknown,0,80 443 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R10,ZBR-ZD420-Shipping.contoso.local,0,21 23 80 515 6101 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R11,Brother-HL-L2350DW.lan,0,80 443 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R12,MFP-2ndFloor.contoso.local,0,80 443 445 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,R13,XRX9C934E5F1A2B.contoso.local,0,80 443 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+corpus,K01,IPCAM-FrontDoor.lan,0,80 443 554 8000,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+corpus,K02,hikvision-nvr.contoso.local,0,80 443 554 8000,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+corpus,K03,cam-lobby-01.security.contoso.local,0,80 554,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+corpus,K04,NVR01.contoso.local,0,80 443 554 8000 37777,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+corpus,K05,axis-accc8e1a2b3c.lan,0,80 443 554,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+corpus,K06,DCS-932L.lan,0,80 443 554,Web Device,^Web(-enabled)? Device$|^(Embedded )?Camera$,^Unknown$
+corpus,K07,Unknown,0,80 554 8000,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+corpus,K08,reolink-driveway.lan,0,80 443 554 9000,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+corpus,K09,UVC-G4-Bullet.localdomain,0,22 80 443 7080,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+corpus,K10,DVR-Warehouse.lan,0,80 554 8000 9000 34567,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+corpus,N01,U6-Pro.localdomain,0,22,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N02,UAP-AC-Pro.lan,0,22,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N03,AP-Lobby.contoso.local,0,22 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N04,USW-24-PoE.lan,0,22,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N05,SW-CORE-01.corp.contoso.com,0,22 23 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N06,switch-idf2.contoso.local,0,23 80,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N07,MikroTik.lan,0,21 22 23 80 2000 8291,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N08,netgear-gs724t.lan,0,80,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N09,EAP245-1A2B3C.lan,0,22 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N10,Aruba-2930F-24G.contoso.local,0,22 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N11,pfSense.home.arpa,0,53 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N12,fw01.corp.contoso.com,0,22 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N13,UDM-Pro.localdomain,0,22 53 80 443 8080 8443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N14,unifi.lan,0,22 8080 8443 8843 8880,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N15,wifi-extender.lan,0,80,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N16,eero.lan,0,,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N17,RuckusAP.lan,0,22 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N18,cisco-sg300.lan,0,22 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N19,Unknown,0,22 23 80,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,N20,sonicwall.contoso.local,0,80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+corpus,B01,Johns-iPhone.lan,0,,iOS Mobile,^(iOS )?Mobile ?(Device)?$,^Unknown$
+corpus,B02,iPhone,0,62078,iOS Mobile,^(iOS )?Mobile ?(Device)?$,^Unknown$
+corpus,B03,Brads-iPhone.local,0,,iOS Mobile,^(iOS )?Mobile ?(Device)?$,^Unknown$
+corpus,B04,iPad.lan,0,,iOS Mobile,^(iOS )?Mobile ?(Device)?$,^Unknown$
+corpus,B05,Sarahs-iPad,0,,iOS Mobile,^(iOS )?Mobile ?(Device)?$,^Unknown$
+corpus,B06,Galaxy-S21.lan,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+corpus,B07,Pixel-7-Pro.lan,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+corpus,B08,android-3fad92c1b7e4d5a0.lan,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+corpus,B09,Samsung-Galaxy-S9,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+corpus,B10,OnePlus-9.home,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+corpus,B11,Galaxy-Tab-A8.lan,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+corpus,T01,Apple-TV.local,0,5000 7000 7100 49152,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+corpus,T02,LGwebOSTV.lan,0,3000 3001,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+corpus,T03,Roku-Ultra.lan,0,8060,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+corpus,T04,Chromecast.lan,0,8008 8009 8443,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+corpus,T05,Samsung-TV.home,0,8001 8002 8080,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+corpus,T06,BRAVIA-4K-GB.lan,0,80 8008 8009,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+corpus,T07,Unknown,0,8001 8002 8080 9197,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+corpus,T08,firetv-livingroom.lan,0,8009,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+corpus,T09,shield.lan,0,8008 8009,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+corpus,T10,SonosZP.lan,0,1400 1443,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+corpus,T11,Smart-TV-Bedroom.lan,0,,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+corpus,I01,Google-Home-Mini.lan,0,8008 8009 8443 10001,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,I02,Google-Nest-Hub.lan,0,8008 8009 8443,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,I03,Philips-hue.lan,0,80 443 8080,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,I04,Ring-Doorbell-Pro.lan,0,,IoT Device,^(Embedded )?IoT( Device)?$|^(Embedded )?Camera$,^Unknown$
+corpus,I05,WyzeCam-Garage.lan,0,,Camera,^(Embedded )?IoT( Device)?$|^(Embedded )?Camera$,^Unknown$
+corpus,I06,shellyplus1-441793AD5F0C.lan,0,80,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,I07,ESP_4FAD21.lan,0,80,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,I08,amazon-5dc9a1b2e.lan,0,,Unknown,^Unknown$|^(Embedded )?IoT( Device)?$|^(Embedded )?Media ?Device$,^Unknown$
+corpus,I09,tasmota-A1B2C3-0707.lan,0,80,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,I10,Nest-Thermostat.lan,0,,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$
+corpus,I11,echo-dot-kitchen.lan,0,,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$
+corpus,A01,DiskStation.lan,0,22 80 139 443 445 5000 5001,NAS,^NAS$|^(Linux )?(FileServer|File Server)$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+corpus,A02,DS920plus.local,0,80 139 443 445 548 5000 5001,File Server,^(Linux |Windows )?File ?Server$|^NAS$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+corpus,A03,QNAP-TS453.lan,0,22 80 139 443 445 8080,NAS,^NAS$|^(Linux )?(FileServer|File Server)$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+corpus,A04,nas.home.arpa,0,22 80 111 139 443 445 2049,NAS,^NAS$|^(Linux )?(FileServer|File Server)$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+corpus,A05,truenas.local,0,22 80 111 139 443 445 2049,NAS,^NAS$|^(Linux )?(FileServer|File Server)$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+corpus,A06,WDMyCloud.lan,0,80 139 443 445,NAS,^NAS$|^(Linux )?(FileServer|File Server)$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+corpus,A07,Unknown,0,139 445,File Server,^(Linux |Windows )?File ?Server$|^NAS$,^Unknown$
+corpus,A08,Unknown,0,445,File Server,^(Linux |Windows )?File ?Server$|^NAS$,^Unknown$
+corpus,A09,synology-backup.contoso.local,0,22 80 443 445 5000 5001,NAS,^NAS$|^(Linux )?((File|Backup) ?)?Server$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+corpus,H01,esxi01.corp.contoso.com,0,80 443 902 5989 8000 9080,Server,^(Linux )?Server$,^Unknown$|^Web(-enabled)? Device$
+corpus,H02,pve01.home.arpa,0,22 111 3128 8006,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,H03,vcenter.corp.contoso.com,0,22 80 443 5480 9443,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,H04,proxmox.lan,0,22 8006,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,V01,SEPAC7E8AD1DC02.contoso.local,0,80,VoIP Phone,^VoIP( Phone| Device)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,V02,SEP0004F2112233.contoso.local,0,80 443,VoIP Phone,^VoIP( Phone| Device)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,V03,polycom-vvx411.lan,0,80 443,VoIP Phone,^VoIP( Phone| Device)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,V04,yealink-t46s.lan,0,80 443 5060,VoIP Phone,^VoIP( Phone| Device)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,V05,pbx.contoso.local,0,22 80 443 5060 5061,Linux Server,^(Linux )?Server$|^VoIP( Server| Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+corpus,U01,Unknown,0,,Unknown,^Unknown$,^Unknown$
+corpus,U02,Unknown,0,80,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+corpus,U03,Unknown,0,80 443,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+corpus,U04,Unknown,0,443,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+corpus,U05,Unknown,0,8080,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+corpus,U06,Unknown,0,80 8080,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+corpus,U07,Unknown,0,5900,Unknown,^Unknown$,^Unknown$
+corpus,U08,Unknown,0,21,Unknown,^Unknown$,^Unknown$
+corpus,U09,Unknown,0,53,Unknown,^Unknown$,^Unknown$
+corpus,U10,Unknown,0,3306,Database Server,^(Linux |Windows )?Database ?Server$,^Unknown$
+corpus,U11,Unknown,0,80 443 8080 8443,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+corpus,U12,Unknown,0,135,Windows,^Windows( PC)?$,^Unknown$
+corpus,U13,Unknown,0,80 443 3389,Windows,^Windows( PC| Server)?$,^Unknown$|^Web(-enabled)? Device$
+corpus,U14,Unknown,0,25,Mail Server,^(Linux |Windows )?Mail ?Server$,^Unknown$
+corpus,U15,Unknown,0,25 110 143 587 993 995,Mail Server,^(Linux |Windows )?Mail ?Server$,^Unknown$
+corpus,U16,Unknown,0,23,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$
+corpus,X01,RECEPTION-01.springfieldclinic.local,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+corpus,X02,JSMITH-LT.printshop.local,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,X03,HR-02.mediagroup.com,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+corpus,X04,FRONT-OFFICE.campbell-law.local,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+corpus,X05,NB-0042.dhcp.acme.edu,0,,Unknown,^Unknown$|^PC$,^Unknown$
+corpus,X06,host-10-1-20-45.wifi.acme.edu,0,,Unknown,^Unknown$,^Unknown$
+corpus,X07,LOBBY-KIOSK.securitybank.com,0,135,Windows,^Windows( PC)?$,^Unknown$
+corpus,X08,ws12.apps.acme.com,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,X09,OFFICE-PC.smart-solutions.local,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+corpus,X10,ACCOUNTING1.roadrunnerfreight.local,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+corpus,X11,SPRINGFIELD-DC1.springfield.local,0,53 88 135 139 389 445 636,Directory Server,^Domain Controller$|^(Windows )?(Directory ?)?Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z001,DESKTOP-B7Q2M9X,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+holdout,Z002,LAPTOP-APTV0DCA.lan,0,,Windows PC,^(Windows )?PC$|^Windows$|^Workstation$,^Unknown$|^PC$|^Workstation$
+holdout,Z003,DESKTOP-ADB1LG7.localdomain,0,135 139 445 3389,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+holdout,Z004,FRANCISCO-PC.lan,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+holdout,Z005,WINSTON-LAPTOP,0,,PC,^(Windows )?PC$|^Windows$|^Workstation$,^Unknown$
+holdout,Z006,MONITORING-WS1.fabrikam.local,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+holdout,Z007,HONEST-ABE.lan,0,,Unknown,^Unknown$,^Unknown$
+holdout,Z008,SPRINT-KIOSK2,0,135,Windows,^Windows( PC)?$,^Unknown$
+holdout,Z009,DADS-PC,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+holdout,Z010,LG-GRAM-17.lan,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+holdout,Z011,DELL-XPS15.home,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+holdout,Z012,ACCOUNTING3.fabrikam.local,0,,Unknown,^Unknown$,^Unknown$
+holdout,Z013,CAMPUS-LAB-12.wifi.school.edu,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+holdout,Z014,TVROOM-PC.lan,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+holdout,Z015,EDWIN-PC,0,,PC,^(Windows )?PC$|^Windows$|^Workstation$,^Unknown$
+holdout,Z016,WIN10-FRONT.lan,0,,Windows,^Windows( PC| Server)?$,^Unknown$
+holdout,Z017,NUC-HTPC.lan,0,135 445 3389,Windows,^Windows( PC)?$,^Unknown$
+holdout,Z018,LT-0099.wlan.fabrikam.com,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+holdout,Z019,PC-17.lgcorp.local,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+holdout,Z020,FRONT1.camdenhealth.org,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+holdout,Z021,jsmith.printing.acme.com,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
+holdout,Z022,LAPTOP-7HG3K2MN,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+holdout,Z030,WIN-5T7QGH2K9LM.fabrikam.local,0,53 88 135 139 389 445 636 3389,Directory Server,^Domain Controller$|^(Windows )?(Directory ?)?Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z031,NYC-DC02.corp.fabrikam.com,0,53 88 135 389 445 636 3389,Directory Server,^Domain Controller$|^(Windows )?(Directory ?)?Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z032,FILESRV.fabrikam.local,0,135 139 445,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z033,SQLPROD01.corp.fabrikam.com,0,135 445 1433 3389,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z034,EXCHANGE2019.fabrikam.local,0,25 80 135 443 445 587 3389,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z035,adfs01.corp.fabrikam.com,0,80 135 443 445 3389,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z036,veeam-backup.fabrikam.local,0,135 445 3389 9392,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z037,rds-gw01.corp.fabrikam.com,0,135 443 445 3389,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z038,Unknown,0,53 88 389 445 636,Directory Server,^Domain Controller$|^(Windows )?(Directory ?)?Server$,^Unknown$
+holdout,Z039,HYPER-V-NODE2.fabrikam.local,0,135 445 2179 3389 5985,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z040,wsus.fabrikam.local,0,80 135 443 445 3389 8530,Windows Server,^(Windows )?((File|Web|Mail|Database|Directory|Print) ?)?Server$|^(Database|Mail|Web|File) Server$,^Unknown$|^Windows$|^Windows (FileServer|File Server|RemoteAccess|Web-enabled Device|Web Device)$
+holdout,Z050,ubuntu-nuc.lan,0,22,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$
+holdout,Z051,web02.dmz.fabrikam.com,0,22 80 443,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+holdout,Z052,db-postgres01.internal,0,22 5432,Linux Server,^(Linux )?((File|Web|Mail|Database|Media) ?)?Server$|^(Database|Mail|Web|File|Media) Server$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+holdout,Z053,homeassistant.local,0,22 8123,Linux,^Linux$|^(Embedded )?IoT( Device)?$,^Unknown$
+holdout,Z054,k8s-node03.corp.fabrikam.com,0,22 10250,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$
+holdout,Z055,ns1.fabrikam.com,0,22 53,Linux,^Linux( Server)?$|^Server$,^Unknown$
+holdout,Z056,ftp.fabrikam.com,0,21 22,Linux Server,^(Linux )?Server$|^Linux$,^Unknown$
+holdout,Z057,rocky9-dev.lan,0,22 3000,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$
+holdout,Z058,openmediavault.local,0,22 80 139 445 2049,File Server,^(Linux )?File ?Server$|^NAS$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+holdout,Z059,Unknown,0,22 80,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$
+holdout,Z060,grafana.internal,0,22 3000,Linux,^Linux( PC| Server| WebServer| Web Server| Web-enabled Device| Web Device)?$,^Unknown$
+holdout,Z070,Marias-MBP.lan,0,,macOS,^(macOS|Mac)$,^Unknown$
+holdout,Z071,MacBook-Air-de-Luis.local,0,,macOS,^(macOS|Mac)$,^Unknown$
+holdout,Z072,Mac-Pro.studio.local,0,22 445 5900,macOS,^(macOS|Mac)$,^Unknown$|^Linux$
+holdout,Z073,Unknown,0,88 445,macOS,^(macOS|Mac)$,^Unknown$|^File ?Server$
+holdout,Z074,Tims-iMac-Pro.local,0,88 5900,macOS,^(macOS|Mac)$,^Unknown$
+holdout,Z080,HP8C2A4F.lan,0,80 443 631 8080 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z081,KM7A2B3C.fabrikam.local,0,80 443 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z082,BRWAC1203F4E5D6.home,0,80 443 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z083,Lexmark-MX421.fabrikam.local,0,80 443 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z084,KYOCERA-ECOSYS.lan,0,80 443 515 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z085,LABEL-PRINTER-DOCK3,0,9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$
+holdout,Z086,ET0021B7A1B2C3.fabrikam.local,0,80 443 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z087,SHARP-MX3071.fabrikam.local,0,21 80 443 515 631 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z088,OfficeJet-Pro-9015.lan,0,80 443 631 8080 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z089,Unknown,0,80 9100,Printer,^(Embedded )?(Printer|PrintServer|Print Server)$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z100,Amcrest-IP4M.lan,0,80 443 554 37777,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+holdout,Z101,Doorbell-Cam.lan,0,80 554,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+holdout,Z102,IPC-HDW2431T.lan,0,80 443 554,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+holdout,Z103,ReolinkNVR.lan,0,80 443 554 9000,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+holdout,Z104,cctv-dvr01.fabrikam.local,0,80 554 8000,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+holdout,Z105,Blink-Sync-Module.lan,0,,IoT Device,^(Embedded )?IoT( Device)?$|^(Embedded )?Camera$,^Unknown$
+holdout,Z106,Hikvision-DS-2CD2143.lan,0,80 443 554 8000,Camera,^(Embedded )?Camera$|^NVR$,^Unknown$|^Web(-enabled)? Device$|^(Embedded )?IoT( Device)?$
+holdout,Z110,USW-Lite-8-PoE.localdomain,0,22,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z111,U7-Pro-Max.localdomain,0,22,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z112,core-sw1.net.fabrikam.com,0,22 23 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z113,FortiGate-60F.fabrikam.local,0,22 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z114,MerakiMX68.lan,0,80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z115,OpenWrt.lan,0,22 53 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z116,RBR750.lan,0,80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z117,TL-SG108E.lan,0,80,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z118,wlc01.net.fabrikam.com,0,22 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z119,ap-warehouse-3.fabrikam.local,0,22 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z120,EdgeRouter-X.lan,0,22 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z121,Linksys01234.lan,0,80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z122,hpe-1920s-sw2.fabrikam.local,0,23 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z123,SANFRANCISCO-AP3,0,22 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Linux$|^Web(-enabled)? Device$
+holdout,Z124,Unknown,0,23 80 443,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z130,iPhone-de-Maria.lan,0,,iOS Mobile,^(iOS )?Mobile ?(Device)?$,^Unknown$
+holdout,Z131,iPad-Pro-12.local,0,,iOS Mobile,^(iOS )?Mobile ?(Device)?$,^Unknown$
+holdout,Z132,Galaxy-A54-5G.lan,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+holdout,Z133,android-7c1dbad04e9fa2dc.home,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+holdout,Z134,Pixel-8a.lan,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+holdout,Z135,Redmi-Note-12.lan,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+holdout,Z136,HUAWEI_P30-a1b2c3.lan,0,,Android Mobile,^(Android )?Mobile ?(Device)?$,^Unknown$
+holdout,Z137,Toms-Phone.lan,0,,Mobile Device,^Mobile ?Device$,^Unknown$
+holdout,Z140,AppleTV-Den.local,0,7000 7100,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+holdout,Z141,Living-Room-TV.lan,0,8008 8009,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+holdout,Z142,LG-OLED55C1.lan,0,3000 3001,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+holdout,Z143,Roku-Express-4K.lan,0,8060,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+holdout,Z144,Fire-TV-Stick.lan,0,,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+holdout,Z145,Sonos-Beam.lan,0,1400,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+holdout,Z146,Chromecast-Ultra.lan,0,8008 8009,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+holdout,Z147,HISENSE-65U8.lan,0,,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+holdout,Z148,XBOX-SERIES-X.lan,0,,Media Device,^(Embedded )?(MediaDevice|Media Device)$,^Unknown$|^(Embedded )?IoT( Device)?$
+holdout,Z150,shelly1pm-98CDAC2F3B41.lan,0,80,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z151,ESP-2C3AE8.lan,0,80,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z152,tasmota-plug-4411.lan,0,80,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z153,Hue-Bridge.lan,0,80 443,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z154,Echo-Show-8.lan,0,,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$
+holdout,Z155,Ring-Chime-Pro.lan,0,,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$
+holdout,Z156,ecobee-thermostat.lan,0,,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$
+holdout,Z157,Wyze-Plug-Outdoor.lan,0,,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$
+holdout,Z158,sonoff-basic-7f21.lan,0,80,IoT Device,^(Embedded )?IoT( Device)?$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z160,Synology-DS218.lan,0,22 80 139 443 445 5000 5001,NAS,^NAS$|^(Linux )?(FileServer|File Server)$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+holdout,Z161,TS-453D.lan,0,22 80 139 443 445 8080,NAS,^NAS$|^(Linux )?(FileServer|File Server)$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+holdout,Z162,unraid-tower.lan,0,22 80 139 443 445,NAS,^NAS$|^(Linux )?(FileServer|File Server)$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+holdout,Z163,backup-nas.fabrikam.local,0,22 80 139 443 445,NAS,^NAS$|^(Linux )?(FileServer|File Server)$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+holdout,Z164,NAS4F2A1B.lan,0,80 139 443 445 8080,NAS,^NAS$|^(Linux )?(FileServer|File Server)$,^Unknown$|^Linux( Server)?$|^Server$|^(Linux )?Web(-enabled)? Device$
+holdout,Z170,esx-host03.corp.fabrikam.com,0,80 443 902,Server,^(Linux )?Server$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z171,SEP001122AABBCC.voice.fabrikam.com,0,80,VoIP Phone,^VoIP( Phone| Device)?$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z172,Polycom-64167F1A2B3C.lan,0,80 443,VoIP Phone,^VoIP( Phone| Device)?$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z173,Grandstream-GXP2170.lan,0,80 443,VoIP Phone,^VoIP( Phone| Device)?$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z174,3cx.fabrikam.local,0,22 80 443 5060 5061,Linux,^Linux( Server)?$|^VoIP( Server| Device)?$,^Unknown$|^Linux$|^(Linux )?(Web-enabled Device|Web Device|RemoteAccess)$
+holdout,Z180,Unknown,0,445 3389,Windows,^Windows( PC| Server)?$,^Unknown$
+holdout,Z181,Unknown,0,139,File Server,^File ?Server$|^NAS$,^Unknown$
+holdout,Z183,Unknown,0,443 8443,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+holdout,Z184,Unknown,0,88 389 445,Directory Server,^Domain Controller$|^(Windows )?(Directory ?)?Server$,^Unknown$
+holdout,Z185,Unknown,0,1433,Database Server,^(Linux |Windows )?Database ?Server$,^Unknown$
+holdout,Z186,Unknown,0,110 995,Mail Server,^(Linux |Windows )?Mail ?Server$,^Unknown$
+holdout,Z187,Unknown,0,23 80,Network Device,^Network( NetworkDevice| Device| Web-enabled Device| RemoteAccess| WebServer)?$,^Unknown$|^Web(-enabled)? Device$
+holdout,Z188,Unknown,0,21 80,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+holdout,Z189,Unknown,0,8443,Web Device,^Web(-enabled)? Device$|^Web ?Server$,^Unknown$
+holdout,Z190,Unknown,0,135 445,Windows,^Windows( PC)?$,^Unknown$
+holdout,Z200,host23.tv-studio.example.com,0,,Unknown,^Unknown$,^Unknown$
+holdout,Z201,LAB-04.server-farm.school.edu,0,,Unknown,^Unknown$,^Unknown$
+holdout,Z202,kiosk3.iot.acme.com,0,,Unknown,^Unknown$,^Unknown$
+holdout,Z203,NB-221.mobile.acme.com,0,,PC,^PC$|^Unknown$,^Unknown$
+holdout,Z204,dhcp-10-1-20-45.corp.fabrikam.com,0,,Unknown,^Unknown$,^Unknown$
+holdout,Z205,c-73-12-34-56.hsd1.ca.comcast.net,0,,Unknown,^Unknown$,^Unknown$
+holdout,Z206,PC0042.ad.fabrikam.com,0,135 139 445,Windows PC,^Windows( PC)?$,^Unknown$|^PC$|^Workstation$
+holdout,Z207,reception.dc.fabrikam.com,0,135 139 445,Windows,^Windows( PC)?$,^Unknown$
