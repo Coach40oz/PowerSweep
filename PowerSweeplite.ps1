@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    PowerSweep Lite 2.0 - quick look at what is on the network.
+    PowerSweep Lite 2.1 - quick look at what is on the network.
 .DESCRIPTION
     Finds the devices on an IPv4 range and shows name, MAC address and device type. No port scan,
     no exports: use powersweep.ps1 for those. Works from a menu, runs as a normal user, needs no
@@ -14,7 +14,7 @@
     Scan only networks you are allowed to scan.
 .NOTES
     Author:   Ulises Paiz
-    Version:  2.0 (Lite)
+    Version:  2.1 (Lite)
     Requires: Windows PowerShell 5.1 or PowerShell 7
     License:  MIT
     Project:  https://github.com/Coach40oz/PowerSweep
@@ -1540,7 +1540,7 @@ function Start-PowerSweepLite {
         return
     }
     $state = @{
-        Version     = 'LITE v2.0'
+        Version     = 'LITE v2.1'
         Settings    = @{ StartIP = ''; EndIP = ''; Timeout = 300; ThreadCount = 128 }
         NetworkInfo = $null
         ReportShown = $false                                 # a report is on the screen: never clear it

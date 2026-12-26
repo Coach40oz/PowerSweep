@@ -263,3 +263,18 @@ $after = @(Get-Snapshot)
         $lines | Should -Contain 'ERRORS=0'
     }
 }
+
+Describe 'README.md' {
+    It 'names the version of both scripts, and the release tag of that version' {
+        # The address with a tag only works for a tag that exists: the release of a version is named v<version>.0.
+        $readme = [System.IO.File]::ReadAllText((Join-Path $global:PSWTestRepoRoot 'README.md'))
+        $full = [regex]::Match([System.IO.File]::ReadAllText((Get-PSWScriptPath -Script full)), '(?m)^\s*Version:\s+(\d+\.\d+)\s*$').Groups[1].Value
+        $lite = [regex]::Match([System.IO.File]::ReadAllText((Get-PSWScriptPath -Script lite)), '(?m)^\s*Version:\s+(\d+\.\d+) \(Lite\)\s*$').Groups[1].Value
+        $full | Should -Match '^\d+\.\d+$'
+        $lite | Should -Match '^\d+\.\d+$'
+        $readme | Should -Match ('(?m)^# PowerSweep ' + [regex]::Escape($full) + '$')
+        $readme | Should -Match ([regex]::Escape("| PowerSweep $full | PowerSweep Lite $lite |"))
+        $tags = @([regex]::Matches($readme, 'PowerSweep/(v\d+\.\d+\.\d+)/|`(v\d+\.\d+\.\d+)`') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value } | Sort-Object -Unique)
+        $tags | Should -Be @("v$full.0")
+    }
+}

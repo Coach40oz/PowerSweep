@@ -94,7 +94,7 @@ BeforeAll {
         return @(Get-AfterInput $Number | Where-Object { $_ -and ($_ -notmatch '^[\u2500-\u257F]') })
     }
 
-    function Get-BannerCount { return (Get-LineCount -Pattern 'devices, ports, shares, risks +v5\.0$') }
+    function Get-BannerCount { return (Get-LineCount -Pattern 'devices, ports, shares, risks +v5\.1$') }
     function Get-ScanCount { return (Get-LineCount -Pattern '^\u2500\u2500 Scanning ') }
     function Get-ReportCount { return (Get-LineCount -Pattern '^Hosts found: ') }
 
@@ -209,7 +209,7 @@ Describe 'Full app' {
             try {
                 $global:AppTest.LaunchError = $LaunchError
                 if ($LaunchError) { { Invoke-App -Inputs $Inputs } | Should -Throw '*simulated launch failure*' } else { Invoke-App -Inputs $Inputs }
-                $global:AppTest.Titles[0] | Should -Be 'PowerSweep v5.0'
+                $global:AppTest.Titles[0] | Should -Be 'PowerSweep v5.1'
                 $Host.UI.RawUI.WindowTitle | Should -Be 'my own title'
             }
             finally { $Host.UI.RawUI.WindowTitle = $old }
@@ -338,7 +338,7 @@ Describe 'Full app' {
             Invoke-App -Inputs $_, 'Q'
             $text = @(Get-AfterInput 1) -join "`n"
             $text | Should -Match 'First scan +S, then Enter'
-            $text | Should -Match 'PowerSweep v5\.0 by Ulises Paiz, MIT license'
+            $text | Should -Match 'PowerSweep v5\.1 by Ulises Paiz, MIT license'
             $global:PSWTest.KeyWaits | Should -Be 1
             $global:PSWTest.ClearCount | Should -Be 2
             Get-BannerCount | Should -Be 1
@@ -349,7 +349,7 @@ Describe 'Full app' {
             @(Get-AfterInput 1).Count | Should -Be 0
             @(Get-AfterInput 2).Count | Should -Be 0
             $menu = @(Get-AfterInput 5) -join "`n"
-            $menu | Should -Match 'PowerSweep v5\.0 '
+            $menu | Should -Match 'PowerSweep v5\.1 '
             $menu | Should -Match 'F +Filter results +6 found'
             $menu | Should -Match 'C +Compare scans +to saved JSON'
             Get-BannerCount | Should -Be 1

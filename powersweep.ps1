@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    PowerSweep 5.0 - network discovery for Windows admins, in one script.
+    PowerSweep 5.1 - network discovery for Windows admins, in one script.
 .DESCRIPTION
     Finds the devices on an IPv4 range and shows name, MAC address, device type, open ports and
     shares. Points out risky services, exports CSV and JSON, and compares scans over time.
@@ -28,7 +28,7 @@
     powershell -NoProfile -ExecutionPolicy Bypass -File .\powersweep.ps1 -NoMenu -Range 10.0.0.0/24 -Json -OutFolder C:\Scans
 .NOTES
     Author:   Ulises Paiz
-    Version:  5.0
+    Version:  5.1
     Requires: Windows PowerShell 5.1 or PowerShell 7
     License:  MIT
     Project:  https://github.com/Coach40oz/PowerSweep
@@ -2315,7 +2315,7 @@ function Export-PSWJson {
         ScanMetadata    = [ordered]@{
             ScanDate             = [datetime]::Now.ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture)
             Tool                 = 'PowerSweep'
-            Version              = '5.0'
+            Version              = '5.1'
             TotalHosts           = $rows.Count
             VulnerabilityCheck   = $VulnerabilityCheck
             VulnerabilitiesFound = $foundCount               # hosts with findings, as in v4.1; null when not checked
@@ -2373,7 +2373,7 @@ function Resolve-PSWReportPath {
 }
 
 function Import-PSWScanReport {
-    # Reads a saved JSON report (v4.1 or v5.0) into the shape of a finished scan, or throws a readable message.
+    # Reads a saved JSON report (v4.1 or later) into the shape of a finished scan, or throws a readable message.
     param([string]$Path)
     $json = Read-PSWJsonFile -Path $Path
     if (($null -eq $json) -or ($null -eq $json.PSObject.Properties['Hosts'])) { throw "$Path is not a PowerSweep scan report." }
@@ -3297,7 +3297,7 @@ function Start-PowerSweep {
         return
     }
     $state = @{
-        Version = 'v5.0'; NetworkInfo = $null; LastScan = $null
+        Version = 'v5.1'; NetworkInfo = $null; LastScan = $null
         ReportShown = $false                                 # from the first scan on the screen is never cleared again
         DropKeys = $true                                     # keys typed during the launch or a scan must not answer the next menu prompt
         Unattended = $false; CompareWith = $null             # -NoMenu; -Compare: 'Latest' or the report that was read

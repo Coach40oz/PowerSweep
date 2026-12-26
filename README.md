@@ -1,18 +1,29 @@
-# PowerSweep 5.0
+# PowerSweep 5.1
 
 PowerSweep finds the devices on an IPv4 network from a PowerShell window: names, MAC addresses, device types, open ports, shared folders and risky services. It exports CSV and JSON and shows what changed since an earlier scan.
 
 There are two scripts, and each works on its own:
 
-| | PowerSweep 5.0 | PowerSweep Lite 2.0 |
+| | PowerSweep 5.1 | PowerSweep Lite 2.1 |
 |---|---|---|
 | Finds devices, names, MAC addresses, device types | Yes | Yes |
 | Open ports, shared folders, vulnerabilities | Yes | No |
 | Export, filter, compare, saved settings | Yes | No |
+| Unattended runs for RMM tools and scheduled tasks | Yes | No |
 
 ```powershell
 irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1 | iex
 ```
+
+## 🔆 What's New in Version 5.1 (and Lite 2.1)
+
+- **Runs unattended**: `-NoMenu` with parameters, for RMM tools and scheduled tasks. No prompts, plain output and an exit code. See [Unattended use](#unattended-use-rmm-or-scheduled-task)
+- **Watches for changes**: `-Compare Latest -AlertOnChange` compares with the previous report and returns exit code 2 when something changed
+- **Start with your own settings**: the same parameters without `-NoMenu` preset the menu
+- **Vendor names**: the hosts table shows who made each network card, in windows of about 100 columns or more. CSV and JSON files have a new last column, `Vendor`; older reports still load and compare
+- **Fewer unknown devices**: printers, cameras, phones, NAS and network gear are recognised by their maker when name and ports say nothing. Addresses that phones make up for Wi-Fi are marked `Private MAC`
+- **A default scan does all 15 risk checks**: the Oracle, PostgreSQL, WinRM, Redis and MongoDB ports are now in the default list (34 ports)
+- **Short scans say "a few seconds"** in the menu, not "about 5 seconds" (also in Lite)
 
 ## 🔆 What's New in Version 5.0 (and Lite 2.0)
 
@@ -98,6 +109,14 @@ irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1 |
 ```powershell
 irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/PowerSweeplite.ps1 | iex
 ```
+
+#### A fixed version
+
+`main` always holds the newest version. To keep running one version, for example on client machines or in an RMM job, put a release tag in place of `main`:
+```powershell
+irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/v5.1.0/powersweep.ps1 | iex
+```
+The tags are listed under [Releases](https://github.com/Coach40oz/PowerSweep/releases).
 
 On an old Windows PowerShell 5.1 system where the download fails with a connection error, run this first:
 ```powershell
@@ -209,6 +228,7 @@ Without saving a file:
 powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1))) -NoMenu -Range 10.0.0.0/24 -Json -OutFolder C:\Scans\Office"
 ```
 
+- **Pin the version** in a job that runs by itself: use a release tag such as `v5.1.0` in place of `main` in the address, so that the job runs the same script until you change it.
 - **Use one output folder per network**, so that `Latest` is always a scan of the same network.
 - **Share discovery signs in to other hosts with the account that runs the script.** Under an RMM that is often SYSTEM, which signs in as the computer account. To scan without it, use `-ScanProfile Quick` (add `-Ports default` for the ports).
 - **More than 10,000 addresses** are scanned without asking.

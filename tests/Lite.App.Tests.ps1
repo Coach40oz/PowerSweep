@@ -61,7 +61,7 @@ BeforeAll {
         }
     }
 
-    function Get-BannerCount { return (Get-LineCount -Pattern 'devices, names, MAC addresses +LITE v2\.0') }
+    function Get-BannerCount { return (Get-LineCount -Pattern 'devices, names, MAC addresses +LITE v2\.1') }
 
     function Get-FlushedRead {
         # The numbers of the prompts before which waiting key presses were dropped.
@@ -239,7 +239,7 @@ Describe 'Lite dialogs' {
         # The new screen: header, menu, status; the banner stays away.
         $global:PSWTest.ClearCount | Should -Be 2
         Get-BannerCount | Should -Be 1
-        Get-PSWScreenText -SinceLastClear | Should -Match 'PowerSweep LITE v2\.0'
+        Get-PSWScreenText -SinceLastClear | Should -Match 'PowerSweep LITE v2\.1'
     }
 
     It 'range: tells what is wrong and names the range that stays' {
@@ -315,7 +315,7 @@ Describe 'Lite scan' {
         $global:PSWTest.KeyWaits | Should -Be 0
         @(Get-AfterInput 9) -join '|' | Should -BeExactly "Unknown option 'xyz'"
         # A blank line brings the menu back below the report.
-        @(Get-AfterInput 10) -join '|' | Should -Match 'PowerSweep LITE v2\.0.*Start scan'
+        @(Get-AfterInput 10) -join '|' | Should -Match 'PowerSweep LITE v2\.1.*Start scan'
         $global:PSWTest.Prompts[10] | Should -Be 'Type a key, then Enter (S = start scan)'
         Get-BannerCount | Should -Be 1
     }

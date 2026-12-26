@@ -871,7 +871,7 @@ Describe 'Export' {
         (@($json.Hosts[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -Be 'IPAddress,Hostname,MAC,Status,ResponseTime,OpenPorts,DeviceType,Shares,Vendor'
         $meta = $json.ScanMetadata
         $meta.Tool | Should -Be 'PowerSweep'
-        $meta.Version | Should -Be '5.0'
+        $meta.Version | Should -Be '5.1'
         $meta.StartIP | Should -Be '192.168.1.1'
         $meta.EndIP | Should -Be '192.168.1.254'
         $meta.Completed | Should -BeTrue
