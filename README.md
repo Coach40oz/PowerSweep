@@ -182,7 +182,7 @@ PowerSweep includes three built-in scan profiles:
 | Profile | Timeout | Parallel probes | Ports | Shares | Vulns | Use Case |
 |---------|---------|-----------------|-------|--------|-------|----------|
 | **Quick** | 200ms | 256 | No | No | No | Fast ping sweep to see what's online |
-| **Full** | 500ms | 128 | Yes (29) | Yes | Yes | Comprehensive network assessment |
+| **Full** | 500ms | 128 | Yes (34) | Yes | Yes | Comprehensive network assessment |
 | **Security** | 1000ms | 64 | Yes (35) | Yes | Yes | Security audit with extended port list |
 
 ### Export Formats
@@ -272,7 +272,7 @@ The check looks for:
 - Network shares that the current user can list
 - Several high-risk services on one host
 
-It only judges what it can see from outside: open ports and shares. It does not test for missing patches or weak passwords. The report says how many of the 15 port checks were possible with the ports you scanned; the Security profile covers all 15.
+It only judges what it can see from outside: open ports and shares. It does not test for missing patches or weak passwords. The report says how many of the 15 port checks were possible with the ports you scanned; the default ports and the Security profile cover all 15.
 
 Each finding includes:
 - Severity rating (High, Medium, Low)
@@ -308,9 +308,9 @@ As hosts answer, PowerSweep prints their IP address, response time and name. The
 
 PowerSweep scans these common ports by default (or use option 4 to set custom ports):
 
-20, 21, 22, 23, 25, 53, 80, 88, 110, 123, 135, 139, 143, 389, 443, 445, 465, 587, 636, 993, 995, 1433, 1434, 3306, 3389, 5900, 8080, 8443, 9100
+20, 21, 22, 23, 25, 53, 80, 88, 110, 123, 135, 139, 143, 389, 443, 445, 465, 587, 636, 993, 995, 1433, 1434, 1521, 3306, 3389, 5432, 5900, 5985, 6379, 8080, 8443, 9100, 27017
 
-The Security profile adds: 1521, 5432, 5985, 5986, 6379, 27017
+The Security profile adds: 5986
 
 ### Parallel Probes
 

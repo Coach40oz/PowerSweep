@@ -710,12 +710,14 @@ Describe 'Large ranges' {
 Describe 'Estimate' {
     BeforeAll { . (Get-PSWFunctionBlock -Script core) }
     It 'estimates <Count> addresses at <TimeoutMs> ms with <Probes> probes as <Text>' -ForEach @(
-        @{ Count = 254; TimeoutMs = 300; Probes = 128; Text = 'about 5 seconds' }
+        @{ Count = 254; TimeoutMs = 300; Probes = 128; Text = 'a few seconds' }
         @{ Count = 4096; TimeoutMs = 300; Probes = 128; Text = 'about 25 seconds' }
         @{ Count = 65534; TimeoutMs = 300; Probes = 128; Text = 'about 3 minutes' }
         @{ Count = 16384; TimeoutMs = 300; Probes = 128; Text = 'about 45 seconds' }
         @{ Count = 16777214; TimeoutMs = 300; Probes = 128; Text = 'about 11 hours' }
-        @{ Count = 1; TimeoutMs = 300; Probes = 512; Text = 'about 5 seconds' }
+        @{ Count = 1; TimeoutMs = 300; Probes = 512; Text = 'a few seconds' }
+        @{ Count = 6; TimeoutMs = 1000; Probes = 128; Text = 'a few seconds' }         # exactly 5 seconds
+        @{ Count = 6; TimeoutMs = 1100; Probes = 128; Text = 'about 10 seconds' }      # just above
     ) {
         Get-PSWScanEstimate -Count $Count -TimeoutMs $TimeoutMs -MaxConcurrency $Probes | Should -BeExactly $Text
     }

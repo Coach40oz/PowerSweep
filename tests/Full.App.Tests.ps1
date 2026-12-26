@@ -153,8 +153,8 @@ Describe 'Full app' {
         It 'shows every key with its current value' {
             Invoke-App -Inputs 'Q'
             $text = Get-PSWScreenText
-            foreach ($row in 'S +Start scan +6 addresses, about 5 seconds \+ the checks below', '1 +Scan profile +Custom', '2 +IP range +192\.168\.1\.9 - 192\.168\.1\.14',
-                'N +Local network +192\.168\.1\.8/29 \(in use\)', '3 +Timeout and probes +300 ms, 128 at a time', '4 +Ports to scan +29 default ports', 'T +Open ports +ON', 'H +Shared folders +ON',
+            foreach ($row in 'S +Start scan +6 addresses, a few seconds \+ the checks below', '1 +Scan profile +Custom', '2 +IP range +192\.168\.1\.9 - 192\.168\.1\.14',
+                'N +Local network +192\.168\.1\.8/29 \(in use\)', '3 +Timeout and probes +300 ms, 128 at a time', '4 +Ports to scan +34 default ports', 'T +Open ports +ON', 'H +Shared folders +ON',
                 'V +Vulnerabilities +ON', 'E +As CSV +off', 'J +As JSON +off', 'P +To folder +Desktop', 'F +Filter results +after a scan', 'C +Compare scans +after a scan', 'X +Save settings',
                 'L +Load settings', 'A +Help and about', 'Q +Quit') { $text | Should -Match "  $row" }
             $global:PSWTest.Prompts[0] | Should -Be 'Type a key, then Enter (S = start scan)'
@@ -427,8 +427,8 @@ Describe 'Full app' {
 
         It 'goes back to the default ports with D, and turns the port scan on' {
             Invoke-App -Inputs '1', '3', 'T', '4', 'd', 'Q'
-            (@(Get-Outcome 5) -join ' ') | Should -Match '^Ports: 20, 21, .*9100 \(29\) - port scan ON$'
-            (Get-PSWScreenText -SinceLastClear) | Should -Match '4 +Ports to scan +29 default ports'
+            (@(Get-Outcome 5) -join ' ') | Should -Match '^Ports: 20, 21, .*27017 \(34\) - port scan ON$'
+            (Get-PSWScreenText -SinceLastClear) | Should -Match '4 +Ports to scan +34 default ports'
         }
 
         It 'does not fill the screen with a long port list' {
@@ -697,7 +697,7 @@ Describe 'Full app' {
             $json = Get-Content -Raw -LiteralPath @(Get-ChildItem -LiteralPath $folder -Filter '*.json')[0].FullName | ConvertFrom-Json
             $json.ScanMetadata.StartIP | Should -Be '192.168.1.9'
             $json.ScanMetadata.Completed | Should -BeTrue
-            @($json.ScanMetadata.PortsScanned).Count | Should -Be 29
+            @($json.ScanMetadata.PortsScanned).Count | Should -Be 34
         }
 
         It 'saves to CSV when the question after a scan is answered with y' {

@@ -99,7 +99,7 @@ Describe 'Lite launch' {
     It 'offers the local network and says what to press first' {
         Invoke-LiteApp -Inputs 'Q'
         $text = Get-PSWScreenText
-        $text | Should -Match 'S +Start scan +254 addresses, about'
+        $text | Should -Match 'S +Start scan +254 addresses, a few seconds'
         $text | Should -Match 'C +IP range +192\.168\.1\.1 - 192\.168\.1\.254'
         $text | Should -Match 'N +Local network +192\.168\.1\.0/24 \(in use\)'
         $text | Should -Match 'T +Timeout and probes +300 ms, 128 at a time'

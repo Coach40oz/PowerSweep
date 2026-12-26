@@ -50,10 +50,15 @@ BeforeAll {
 }
 
 Describe 'Ports and profiles' {
-    It 'has the 29 documented default ports as integers' {
+    It 'has the 34 documented default ports as integers' {
         $ports = @(Get-PSWDefaultPort)
-        ($ports -join ',') | Should -Be '20,21,22,23,25,53,80,88,110,123,135,139,143,389,443,445,465,587,636,993,995,1433,1434,3306,3389,5900,8080,8443,9100'
+        ($ports -join ',') | Should -Be '20,21,22,23,25,53,80,88,110,123,135,139,143,389,443,445,465,587,636,993,995,1433,1434,1521,3306,3389,5432,5900,5985,6379,8080,8443,9100,27017'
         $ports | ForEach-Object { $_ | Should -BeOfType [int] }
+    }
+
+    It 'checks every risk rule with the default ports' {
+        # A new rule whose port is missing from the default list would leave every default scan incomplete.
+        @(Get-PSWUncheckedPort -PortsScanned @(Get-PSWDefaultPort)) -join ', ' | Should -BeNullOrEmpty
     }
 
     It 'profile <Name>: <Timeout> ms, <Probes> probes, <PortCount> own ports' -ForEach @(
@@ -75,13 +80,14 @@ Describe 'Ports and profiles' {
         $security = @((Get-PSWScanProfile -Name 'Security').CustomPorts)
         foreach ($port in @(Get-PSWDefaultPort) + @(1521, 5432, 5985, 5986, 6379, 27017)) { $security | Should -Contain $port }
         foreach ($port in $security) { Get-PSWServiceName -Port $port | Should -Not -Be 'Unknown' }
+        @($security | Sort-Object -Unique).Count | Should -Be $security.Count -Because 'no port is scanned twice'
         Get-PSWServiceName -Port 80 | Should -Be 'HTTP'
         Get-PSWServiceName -Port 12345 | Should -Be 'Unknown'
     }
 
     It 'uses the custom ports, or the defaults when there are none' {
-        @(Get-PSWEffectivePort -Settings @{ CustomPorts = @() }).Count | Should -Be 29
-        @(Get-PSWEffectivePort -Settings @{ CustomPorts = $null }).Count | Should -Be 29
+        @(Get-PSWEffectivePort -Settings @{ CustomPorts = @() }).Count | Should -Be 34
+        @(Get-PSWEffectivePort -Settings @{ CustomPorts = $null }).Count | Should -Be 34
         $one = @(Get-PSWEffectivePort -Settings @{ CustomPorts = @([long]8080) })
         $one | Should -Be @(8080)
         $one[0] | Should -BeOfType [int]
@@ -591,7 +597,9 @@ Describe 'Vulnerability report' {
         (Get-PSWScreenText) | Should -Match 'FINDINGS: none on 4 hosts'
         (Get-PSWScreenText) | Should -Not -Match 'not checked'
         Show-PSWVulnerabilityReport -Vulnerabilities @() -HostCount 4 -PortsScanned @(Get-PSWDefaultPort)
-        (Get-PSWScreenText) | Should -Match '10 of 15 port checks done, not checked: 1521, 5432, 5985, 6379, 27017'
+        (Get-PSWScreenText) | Should -Not -Match 'not checked'
+        Show-PSWVulnerabilityReport -Vulnerabilities @() -HostCount 4 -PortsScanned 21, 23, 80, 443, 445, 3389
+        (Get-PSWScreenText) | Should -Match '5 of 15 port checks done, not checked: 1433, 1521, 3306, 5432, 5900, 5985, 6379, 8080, 9100, 27017'
     }
 
     It 'gives no all-clear when none of the scanned ports belongs to the check (<Ports>)' -ForEach @(@{ Ports = @(22, 443) }, @{ Ports = @(80) }) {

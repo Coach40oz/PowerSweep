@@ -1290,11 +1290,12 @@ function Invoke-PSWDiscovery {
 }
 
 function Get-PSWScanEstimate {
-    # Rough duration of a scan in which almost nothing answers: 'about 40 seconds', 'about 6 minutes'.
+    # Rough duration of a scan in which almost nothing answers: 'a few seconds', 'about 40 seconds', 'about 6 minutes'.
     param([long]$Count, [int]$TimeoutMs, [int]$MaxConcurrency)
     $seconds = [math]::Ceiling($Count / [math]::Max(1, $MaxConcurrency)) * $TimeoutMs / 1000
     if ($Count -le 4096) { $seconds = 2 * $seconds }         # silent addresses are pinged twice
     $seconds = 3 + [math]::Max($seconds, $Count / 1500)      # more probes stop helping: starting them takes time, too
+    if ($seconds -le 5) { return 'a few seconds' }
     if ($seconds -le 55) { return ('about {0} seconds' -f (5 * [math]::Ceiling($seconds / 5))) }
     $minutes = [math]::Round($seconds / 60)
     if ($minutes -le 1) { return 'about 1 minute' }

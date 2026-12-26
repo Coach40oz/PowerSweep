@@ -1290,11 +1290,12 @@ function Invoke-PSWDiscovery {
 }
 
 function Get-PSWScanEstimate {
-    # Rough duration of a scan in which almost nothing answers: 'about 40 seconds', 'about 6 minutes'.
+    # Rough duration of a scan in which almost nothing answers: 'a few seconds', 'about 40 seconds', 'about 6 minutes'.
     param([long]$Count, [int]$TimeoutMs, [int]$MaxConcurrency)
     $seconds = [math]::Ceiling($Count / [math]::Max(1, $MaxConcurrency)) * $TimeoutMs / 1000
     if ($Count -le 4096) { $seconds = 2 * $seconds }         # silent addresses are pinged twice
     $seconds = 3 + [math]::Max($seconds, $Count / 1500)      # more probes stop helping: starting them takes time, too
+    if ($seconds -le 5) { return 'a few seconds' }
     if ($seconds -le 55) { return ('about {0} seconds' -f (5 * [math]::Ceiling($seconds / 5))) }
     $minutes = [math]::Round($seconds / 60)
     if ($minutes -le 1) { return 'about 1 minute' }
@@ -1387,7 +1388,7 @@ function Show-PSWHint {
 function Get-PSWDefaultPort {
     # The ports scanned when the user has not chosen any.
     return [int[]]@(20, 21, 22, 23, 25, 53, 80, 88, 110, 123, 135, 139, 143, 389, 443, 445, 465, 587, 636, 993, 995,
-        1433, 1434, 3306, 3389, 5900, 8080, 8443, 9100)
+        1433, 1434, 1521, 3306, 3389, 5432, 5900, 5985, 6379, 8080, 8443, 9100, 27017)
 }
 
 function Get-PSWEffectivePort {
@@ -1406,8 +1407,8 @@ function Get-PSWScanProfile {
             ScanPorts = $false; DiscoverShares = $false; VulnerabilityScan = $false }
         Full     = @{ Name = 'Full'; Description = 'Default ports, shares, vulnerabilities'; Timeout = 500; ThreadCount = 128; CustomPorts = @()
             ScanPorts = $true; DiscoverShares = $true; VulnerabilityScan = $true }
-        Security = @{ Name = 'Security'; Description = 'As Full plus databases, WinRM; slower'; Timeout = 1000; ThreadCount = 64
-            CustomPorts = [int[]]@(@(Get-PSWDefaultPort) + @(1521, 5432, 5985, 5986, 6379, 27017) | Sort-Object)
+        Security = @{ Name = 'Security'; Description = 'As Full plus WinRM over HTTPS; slower'; Timeout = 1000; ThreadCount = 64
+            CustomPorts = [int[]]@(@(Get-PSWDefaultPort) + @(5986) | Sort-Object)
             ScanPorts = $true; DiscoverShares = $true; VulnerabilityScan = $true }
     }
     return $profiles[$Name]
@@ -2355,7 +2356,7 @@ function Show-PSWMainMenu {
     $onOff = @{}
     foreach ($name in 'ScanPorts', 'DiscoverShares', 'VulnerabilityScan', 'ExportResults', 'ExportJSON') { $onOff[$name] = @('off', 'ON')[[int][bool]$settings[$name]] }
     $scan = Get-PSWScanMenuItem -Settings $settings -NetworkInfo $State.NetworkInfo -RangeKey '2' -SpeedKey '3'
-    if (($scan.Start -match 'about') -and ($settings.ScanPorts -or $settings.DiscoverShares)) { $scan.Start += ' + the checks below' }
+    if (($scan.Start -match 'seconds|minute|hours') -and ($settings.ScanPorts -or $settings.DiscoverShares)) { $scan.Start += ' + the checks below' }
     $custom = @($settings.CustomPorts)
     $ports = "$(@(Get-PSWDefaultPort).Count) default ports"
     if ($custom.Count -gt 0) { $ports = "$($custom.Count) chosen: $($custom -join ', ')" }
