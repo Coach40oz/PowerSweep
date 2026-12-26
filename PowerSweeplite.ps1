@@ -830,7 +830,7 @@ function Get-PSWDeviceType {
     if ($linuxName) { return 'Linux' }
     if (@(80, 443, 8080, 8443 | Where-Object { $Ports -contains $_ }).Count -gt 0) { return 'Web Device' }
 
-    # Makers of one kind of device. HP, Apple, Samsung, Dell, Cisco, Ubiquiti and others that make many kinds must stay out.
+    # Makers of mostly one kind of device. HP, Apple, Samsung, Dell, Cisco, Ubiquiti and others that make many kinds must stay out.
     switch -Regex ($Vendor) {
         '^(?:Bixolon|Brother|Canon|Konica Minolta|Kyocera|Lexmark|Pantum|Printronix|Ricoh|RISO|SATO|Star Micronics|Xerox)$' { return 'Printer' }
         '^(?:Amcrest|Arecont|Arlo|Avigilon|Axis|Dahua|Ezviz|GeoVision|Hanwha|Hikvision|i-PRO|Lorex|Mobotix|Night Owl|Reolink|Swann|Uniview|Vivotek)$' { return 'Camera' }

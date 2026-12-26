@@ -844,7 +844,7 @@ function Get-PSWDeviceType {
     if ($linuxName) { return 'Linux' }
     if (@(80, 443, 8080, 8443 | Where-Object { $Ports -contains $_ }).Count -gt 0) { return 'Web Device' }
 
-    # Makers of one kind of device. HP, Apple, Samsung, Dell, Cisco, Ubiquiti and others that make many kinds must stay out.
+    # Makers of mostly one kind of device. HP, Apple, Samsung, Dell, Cisco, Ubiquiti and others that make many kinds must stay out.
     switch -Regex ($Vendor) {
         '^(?:Bixolon|Brother|Canon|Konica Minolta|Kyocera|Lexmark|Pantum|Printronix|Ricoh|RISO|SATO|Star Micronics|Xerox)$' { return 'Printer' }
         '^(?:Amcrest|Arecont|Arlo|Avigilon|Axis|Dahua|Ezviz|GeoVision|Hanwha|Hikvision|i-PRO|Lorex|Mobotix|Night Owl|Reolink|Swann|Uniview|Vivotek)$' { return 'Camera' }
@@ -1519,7 +1519,7 @@ function Get-PSWVendorName {
 }
 
 # VENDOR TABLE START - written by tools/Update-VendorTable.ps1, do not edit by hand
-# IEEE MA-L list of 2026-12-26: 13803 of 40787 prefixes, 293 names.
+# IEEE MA-L list of 2026-12-26: 13802 of 40787 prefixes, 293 names.
 function Get-PSWVendorText {
     # Name=numbers;Name=numbers;... Get-PSWVendorName reads it.
     return @'
@@ -1675,7 +1675,7 @@ ftiX1p5pKg1V38vgE;Mobotix=11D;Motorola=qsZnpTi3K69xW17dV6lrL1pJtbO99A738W3dBlaJ9
 Moxa=13mU4akwA;MSI=3eS17I1TrMmI11C10PmBgWpS1daU72tT26ohN751E7a2Zne5U838Ng27JtwrCvitB1qj9W3vgeN7trKwuH4bL1xnwD;Murata=3yB1hR3uE1dG4iRb6WgpK4sX6zgTygMf1hM76qJs2D3kN7h4F7dkV82tWb9I6mvN9bjYekwZ10dOf2eI
 o31M6zhF1vT64X8ajVe2eRgvrF7tnM85L65aT1ktXu5yP5cT7ohP7f7J1acW7bmB7jiV7r8N705Y7xnY8n4Gg09A6k4Z8p3ZpBhO6a6LcuQnolS3pD73cZ98dVn0cS50OfkmO6ehE3cSbcW18oL6mvE1lV79pT1d8K83xO3xHey5V7tL6udE160C6pqB7djL66UnviW
 h0P6sN;NCR=fk5M;Neat=alypB;NEC=2Y3hE3O1xZkW1cU2oR2xN2vUafG1Jd4Yel1Ag7nOni8WegX19r8S13h3DnijZ82pP135tOe9iPn5pQorvYnh4Mln4J1ilsAofuLfa6X1pyoQ8c5R56K6zdJ;NetApp=z9D8oD1G1pmxD9i4iR;NetBotz=rV;Netgear=2kD
-16DkL1aL12FsKtJaFuAoDmEsgA7x3J6knHeaH10sCe7rSaQ1k0E6sxDmr5OhzB157NesmC5bTdtT6myBz1Y6z5D8eiX7r1G72iV82gM878S4hYf1dW7lxO8mZ714K1bypX7xWeifV8v2HedpN14sR6flIfszB1f3KdveE9iBtdCeriF12bO2lQ67fV80X8gJ9kB7cqX
+1qO1aL12FsKtJaFuAoDmEsgA7x3J6knHeaH10sCe7rSaQ1k0E6sxDmr5OhzB157NesmC5bTdtT6myBz1Y6z5D8eiX7r1G72iV82gM878S4hYf1dW7lxO8mZ714K1bypX7xWeifV8v2HedpN14sR6flIfszB1f3KdveE9iBtdCeriF12bO2lQ67fV80X8gJ9kB7cqX
 nfzEj9BftHn6lV706B1gqC5v7TfsC7flO12uY72iJwfxH6i0B3GkiTd8D85vI7u8Ju2rX;Night Owl=4jpaL;Nintendo=2nZ3fZdDeG8Q9C5P4I8E9U4R4M5H5ReW4O5N3Q1T3M5Z3E1M6T6R7D6U7ifX9mqCtk6T7zgT7caF4hRgx4H6byE8p7N73eNyuT7auNnoR
 7k3P70iY12pZ95Te2xGvuMksM6b5F7oiPfndJzaC3nX6fqHixO7cxPm7S8c8XmajF7wW19tX6yhXw3T64oLqiD91S7yvU7ygL7n0Ier8YwlB6qoA7xfVeoC76zRw5LbvO1tL7rbFe8pN9oDrjUaDfzqAm85K4aS54W9pQ7c6B5uH5rPcyW7grMeurIk1E7daCi9VpjP
 6ikM10zB7xkP6rqQ4M7r8MreJ6beD1nuO2bA1wOea7TmfJfoL7m1D;Nokia=sW3aDqO7NaK5L6O5B4O2K4I4G5N3X3R1Z2X2E4A1I1Q2K3R4L3F3J4U2L2T3X2GC3X1Z1Q3DU2JB4AB3OB3NB4ZBbLB6FB3DC3ZB5UB7B3BB4QB7UB5FB5WB3V2tYd7E65K3HivL5eI

@@ -322,7 +322,7 @@ PowerSweep judges by:
 - Host name: words and typical patterns in the name (not in the domain) that say what the device is
 - Port patterns: typical combinations, such as Kerberos and LDAP on a domain controller
 - Default gateway: always shown as Router/Gateway
-- Vendor: only when all of this says nothing, and only for makers of one kind of device, such as Brother (printer) or Yealink (phone)
+- Vendor: only when all of this says nothing, and only for makers of mostly one kind of device, such as Brother (printer) or Yealink (phone). It is a guess: a maker of network gear can also sell a NAS
 
 ### Vendor
 
