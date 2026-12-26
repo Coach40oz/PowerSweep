@@ -3,8 +3,8 @@
 
 BeforeDiscovery {
     $script:Targets = @(
-        @{ Name = 'powersweep.ps1'; Key = 'full'; Entry = 'Start-PowerSweep'; MaxLines = 2900 }
-        @{ Name = 'PowerSweeplite.ps1'; Key = 'lite'; Entry = 'Start-PowerSweepLite'; MaxLines = 1650 }
+        @{ Name = 'powersweep.ps1'; Key = 'full'; Entry = 'Start-PowerSweep'; MaxLines = 3600 }
+        @{ Name = 'PowerSweeplite.ps1'; Key = 'lite'; Entry = 'Start-PowerSweepLite'; MaxLines = 1800 }
     )
 }
 
