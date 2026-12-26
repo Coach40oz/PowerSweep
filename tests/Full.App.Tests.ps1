@@ -8,7 +8,7 @@ BeforeAll {
     # What the overrides below look at. Reset before every test.
     function Reset-AppTest {
         $global:AppTest = @{
-            Esc = ''; Windows = $true; NetworkDown = $false; ThrowAfterPings = 0; LaunchError = $false; Output = @(); Errors = @()
+            Esc = ''; Windows = $true; NetworkDown = $false; ThrowAfterPings = 0; LaunchError = $false; Output = @(); Errors = @(); ExitCodes = @()
             Titles = New-Object System.Collections.ArrayList; ConfigPath = (Join-Path $TestDrive ([guid]::NewGuid().ToString('N') + '/config.json'))
         }
     }
@@ -37,6 +37,8 @@ BeforeAll {
     }
     $appOverride['Test-PSWWindows'] = { return $global:AppTest.Windows }
     $appOverride['Get-PSWDefaultConfigPath'] = { return $global:AppTest.ConfigPath }
+    # Never the real one here: it may end the process. What it decides is tested in Full.Features and Unattended.
+    $appOverride['Exit-PSWRun'] = { param([int]$Code) $global:AppTest.ExitCodes += $Code }
     $appCode = Get-PSWFunctionBlock -Script full -Override $appOverride
     . $appCode
 
@@ -59,13 +61,13 @@ BeforeAll {
 
     function Invoke-App {
         # Runs the app with scripted input. Afterwards $global:PSWTest, $global:PSWFakeNet and $global:AppTest tell what happened.
-        param([string[]]$Inputs = @(), [int]$Width = 120, [bool]$Interactive = $true, [hashtable]$Hosts = (New-Office), [hashtable]$Neighbors = @{}, $NetworkInfo, [switch]$NoNetwork)
+        param([string[]]$Inputs = @(), [int]$Width = 120, [bool]$Interactive = $true, [hashtable]$Hosts = (New-Office), [hashtable]$Neighbors = @{}, $NetworkInfo, [switch]$NoNetwork, [object[]]$Arguments)
         if ($null -eq $NetworkInfo) { $NetworkInfo = New-PSWFakeNetworkInfo -IPAddress '192.168.1.10' -PrefixLength 29 -Gateway '192.168.1.9' }
         $null = New-PSWFakeNetwork -NetworkInfo $NetworkInfo -Hosts $Hosts -Neighbors $Neighbors
         if ($NoNetwork) { $global:PSWFakeNet.NetworkInfo = $null }
         Enable-PSWVirtualConsole -Width $Width -Interactive $Interactive -Inputs $Inputs
         $before = $global:Error.Count
-        $global:AppTest.Output = @(Start-PowerSweep)
+        $global:AppTest.Output = @(Start-PowerSweep $Arguments)
         if ($global:Error.Count -gt $before) { $global:AppTest.Errors = @($global:Error | Select-Object -First ($global:Error.Count - $before)) }
     }
 
@@ -249,10 +251,14 @@ Describe 'Full app' {
             finally { $shell.Dispose() }
         }
 
-        It 'never calls exit and keeps no state outside its functions' {
+        It 'calls exit only in Exit-PSWRun and keeps no state outside its functions' {
             $tokens = $null; $errors = $null
             $ast = [System.Management.Automation.Language.Parser]::ParseInput($appCode.ToString(), [ref]$tokens, [ref]$errors)
-            @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ExitStatementAst] }, $true)).Count | Should -Be 0
+            $isFunction = { param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }
+            $isExit = { param($n) $n -is [System.Management.Automation.Language.ExitStatementAst] }
+            $callers = @($ast.FindAll($isFunction, $false) | Where-Object { @($_.FindAll($isExit, $true)).Count -gt 0 } | ForEach-Object { $_.Name })
+            $callers | Should -Be @('Exit-PSWRun')
+            @($ast.FindAll($isExit, $true)).Count | Should -Be 1
             @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.IsScript }, $true)).Count | Should -Be 0
         }
     }
@@ -917,6 +923,220 @@ Describe 'Full app' {
             Get-BannerCount | Should -BeLessOrEqual 1
             $text = $screen -join "`n"
             foreach ($port in '80 (HTTP)', '443 (HTTPS)', '139 (NetBIOS)', '445 (SMB)', '23 (Telnet)', '3389 (RDP)') { $text | Should -Match ([regex]::Escape($port)) }
+        }
+    }
+}
+
+Describe 'Full app with parameters' {
+    BeforeEach { Reset-AppTest; $folder = New-ExportFolder }
+
+    AfterEach {
+        Disable-PSWVirtualConsole
+        if ($global:PSWTest) { $global:PSWTest.GuardViolations.Count | Should -Be 0 }
+    }
+
+    Context 'without -NoMenu' {
+        It 'opens the menu as always when there are none' {
+            Invoke-App -Inputs 'Q'
+            Get-BannerCount | Should -Be 1
+            $global:AppTest.ExitCodes.Count | Should -Be 0
+            Get-PSWScreenText | Should -Match '300 ms, 128 at a time'
+        }
+
+        It 'presets the values of the menu' {
+            Invoke-App -Inputs 'Q' -Arguments '-Range', '10.0.0.0/24', '-ScanProfile', 'full', '-Ports', '22,80', '-TimeoutMs', '400', '-Probes', '16', '-OutFolder', $folder, '-Csv', '-Json'
+            $screen = Get-PSWScreenText
+            $screen | Should -Match '10\.0\.0\.1 - 10\.0\.0\.254'
+            $screen | Should -Match 'Scan profile +Custom'
+            $screen | Should -Match '2 chosen: 22, 80'
+            $screen | Should -Match '400 ms, 16 at a time'
+            $screen | Should -Match 'As CSV +ON'
+            $screen | Should -Match 'As JSON +ON'
+            $screen | Should -Match ('To folder +' + [System.IO.Path]::GetFileName($folder).Substring(0, 12))
+            Get-ScanCount | Should -Be 0
+            $global:PSWTest.Prompts.Count | Should -Be 1
+            $global:AppTest.ExitCodes.Count | Should -Be 0
+        }
+
+        It 'keeps the name of a profile that is used as it is' {
+            Invoke-App -Inputs 'Q' -Arguments '-ScanProfile', 'quick'
+            Get-PSWScreenText | Should -Match 'Scan profile +Quick'
+            Get-PSWScreenText | Should -Match '192\.168\.1\.9 - 192\.168\.1\.14'
+        }
+
+        It '-Compare saves as JSON and says that key C compares' {
+            Invoke-App -Inputs 'Q' -Arguments '-Compare', 'Latest'
+            Get-PSWScreenText | Should -Match 'As JSON +ON'
+            Get-PSWScreenText | Should -Match 'press C after the scan'
+        }
+
+        It 'a wrong value opens no menu' {
+            Invoke-App -Arguments '-Range', 'x'
+            $global:PSWTest.Prompts.Count | Should -Be 0
+            Get-BannerCount | Should -Be 0
+            $global:AppTest.ExitCodes | Should -Be @(1)
+        }
+    }
+
+    Context 'with -NoMenu' {
+        It 'scans the local network once, asks nothing, even in a visible window' {
+            Invoke-App -Interactive $true -Arguments '-NoMenu'
+            $global:AppTest.ExitCodes | Should -Be @(0)
+            $global:AppTest.Output.Count | Should -Be 0
+            $global:AppTest.Errors.Count | Should -Be 0
+            Get-ScanCount | Should -Be 1
+            Get-ReportCount | Should -Be 1
+            Get-BannerCount | Should -Be 0
+            $screen = Get-PSWScreenText
+            $screen | Should -Match '192\.168\.1\.9 - 192\.168\.1\.14 \(6 addresses\)'
+            $screen | Should -Match 'FINDINGS: '
+            $screen | Should -Not -Match 'Q quit|S scan again|Goodbye'
+            $global:PSWTest.Prompts.Count | Should -Be 0
+            $global:PSWTest.KeyWaits | Should -Be 0
+            $global:PSWTest.CarriageReturns | Should -Be 0
+            $global:PSWTest.ClearCount | Should -Be 0
+            $global:PSWTest.SleepCalls | Should -Be 0
+        }
+
+        It 'saves in the formats asked for' {
+            Invoke-App -Arguments '-NoMenu', '-Csv', '-Json', '-OutFolder', $folder
+            $global:AppTest.ExitCodes | Should -Be @(0)
+            @(Get-ChildItem -LiteralPath $folder -Filter '*.csv').Count | Should -Be 1
+            @(Get-ChildItem -LiteralPath $folder -Filter '*.json').Count | Should -Be 1
+        }
+
+        It 'scans more than 10000 addresses without asking' {
+            Mock Invoke-PSWDiscovery { [pscustomobject]@{ Hosts = @(); Scanned = [long]65534; Cancelled = $false; ElapsedMs = [long]1; ProbeErrors = [long]0; LastError = ''; Notes = [string[]]@() } }
+            Invoke-App -Arguments '-NoMenu', '-Range', '10.0.0.0/16'
+            Should -Invoke Invoke-PSWDiscovery -Exactly 1
+            $global:PSWTest.Prompts.Count | Should -Be 0
+            $global:AppTest.ExitCodes | Should -Be @(0)
+        }
+
+        It 'a network where nothing answers is saved and compared, too' {
+            Invoke-App -Arguments '-NoMenu', '-Json', '-OutFolder', $folder
+            Disable-PSWVirtualConsole
+            Reset-AppTest
+            Invoke-App -Hosts @{} -NetworkInfo (New-PSWFakeNetworkInfo -IPAddress '10.9.9.9') -Arguments '-NoMenu', '-Range', '192.168.1.9-14', '-Compare', 'Latest', '-AlertOnChange', '-OutFolder', $folder
+            $screen = Get-PSWScreenText
+            $screen | Should -Match 'No other devices answered'
+            $screen | Should -Match '0 new, 6 removed'
+            @(Get-ChildItem -LiteralPath $folder -Filter '*.json').Count | Should -Be 2
+            $global:AppTest.Errors.Count | Should -Be 0
+            $global:AppTest.ExitCodes | Should -Be @(2)
+        }
+
+        It 'exit code 1: <Case>' -ForEach @(
+            @{ Case = 'no network and no range'; Esc = ''; Down = $false; None = $true; Message = 'No active IPv4 network was found' }
+            @{ Case = 'the network is down'; Down = $true; None = $false; Message = 'Could not probe the network' }
+        ) {
+            $global:AppTest.NetworkDown = $Down
+            Invoke-App -NoNetwork:$None -Hosts @{} -Arguments '-NoMenu', '-Json', '-OutFolder', $folder
+            Get-PSWScreenText | Should -Match $Message
+            $global:AppTest.ExitCodes | Should -Be @(1)
+            @(Get-ChildItem -LiteralPath $folder).Count | Should -Be 0
+        }
+
+        It 'exit code 1 when the scan breaks off with an error' {
+            $global:AppTest.ThrowAfterPings = 1
+            Invoke-App -Arguments '-NoMenu'
+            Get-PSWScreenText | Should -Match 'The scan failed: simulated engine failure'
+            $global:AppTest.ExitCodes | Should -Be @(1)
+        }
+
+        It 'exit code 1 when a file cannot be written, without asking for another folder' {
+            Mock New-PSWExportFile { throw 'Cannot write x: disk full' }
+            Invoke-App -Arguments '-NoMenu', '-Json', '-OutFolder', $folder
+            Get-PSWScreenText | Should -Match 'Not saved: JSON'
+            $global:PSWTest.Prompts.Count | Should -Be 0
+            $global:AppTest.ExitCodes | Should -Be @(1)
+        }
+
+        It 'a wrong value gives one sentence with name and value, no scan, exit code 1: -<Name> <Value>' -ForEach @(
+            @{ Name = 'Range'; Value = '10.0.0.0/33' }
+            @{ Name = 'Range'; Value = '10.0.0' }
+            @{ Name = 'Range'; Value = '' }
+            @{ Name = 'ScanProfile'; Value = 'Fast' }
+            @{ Name = 'Ports'; Value = '22,abc' }
+            @{ Name = 'Ports'; Value = '70000' }
+            @{ Name = 'TimeoutMs'; Value = '99' }
+            @{ Name = 'TimeoutMs'; Value = '5001' }
+            @{ Name = 'TimeoutMs'; Value = 'x' }
+            @{ Name = 'TimeoutMs'; Value = '-5' }
+            @{ Name = 'Probes'; Value = '0' }
+            @{ Name = 'Probes'; Value = '513' }
+            @{ Name = 'OutFolder'; Value = ' ' }
+            @{ Name = 'Compare'; Value = 'none.json' }
+        ) {
+            Invoke-App -Arguments '-NoMenu', "-$Name", $Value
+            $screen = @(Get-Screen | Where-Object { $_ })
+            $screen.Count | Should -Be 1
+            $screen[0] | Should -Match ('^' + [regex]::Escape("-$Name '$Value' is not usable: ") + '.+')
+            $global:PSWFakeNet.PingStarts | Should -Be 0
+            $global:PSWTest.Prompts.Count | Should -Be 0
+            $global:AppTest.ExitCodes | Should -Be @(1)
+        }
+
+        It 'the same for a folder that cannot be created' {
+            $bad = New-BadFolder
+            Invoke-App -Arguments '-NoMenu', '-OutFolder', $bad
+            Get-PSWScreenText | Should -Match ([regex]::Escape("-OutFolder '$bad' is not usable: Cannot use the folder"))
+            $global:PSWFakeNet.PingStarts | Should -Be 0
+            $global:AppTest.ExitCodes | Should -Be @(1)
+        }
+
+        It '-AlertOnChange without -Compare is a mistake' {
+            Invoke-App -Arguments '-NoMenu', '-AlertOnChange'
+            Get-PSWScreenText | Should -Match '^-AlertOnChange needs -Compare\.'
+            $global:AppTest.ExitCodes | Should -Be @(1)
+        }
+    }
+
+    Context '-Compare' {
+        It 'Latest without an earlier report is no error, saves one and says both' {
+            Invoke-App -Arguments '-NoMenu', '-Compare', 'latest', '-AlertOnChange', '-OutFolder', $folder
+            $screen = Get-PSWScreenText
+            $screen | Should -Match '-Compare turns -Json on'
+            $screen | Should -Match 'Nothing to compare with yet'
+            $screen | Should -Not -Match 'COMPARISON'
+            @(Get-ChildItem -LiteralPath $folder -Filter 'PowerSweep_*.json').Count | Should -Be 1
+            $global:AppTest.ExitCodes | Should -Be @(0)
+        }
+
+        It 'Latest takes the newest earlier report, never its own: <Case>' -ForEach @(
+            @{ Case = 'nothing changed'; Change = $false; Alert = $true; Code = 0 }
+            @{ Case = 'a change'; Change = $true; Alert = $true; Code = 2 }
+            @{ Case = 'a change without -AlertOnChange'; Change = $true; Alert = $false; Code = 0 }
+        ) {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'data/full-v41-clean-3hosts.json') -Destination (Join-Path $folder 'PowerSweep_20200101_000000.json')
+            Invoke-App -Arguments '-NoMenu', '-Json', '-OutFolder', $folder
+            $earlier = @(Get-ChildItem -LiteralPath $folder -Filter '*.json' | Sort-Object Name)[-1].Name
+            Disable-PSWVirtualConsole
+            Reset-AppTest
+            $hosts = New-Office
+            if ($Change) { $hosts['192.168.1.10'] = New-TestHost -Name 'admin-pc' -Open 3389 }
+            $arguments = @('-NoMenu', '-Compare', 'Latest', '-OutFolder', $folder)
+            if ($Alert) { $arguments += '-AlertOnChange' }
+            Invoke-App -Hosts $hosts -Arguments $arguments
+            $screen = Get-PSWScreenText
+            $screen | Should -Match ('Comparing with: .*' + [regex]::Escape($earlier))
+            $screen | Should -Match ('0 new, 0 removed, {0} changed' -f [int]$Change)
+            $global:AppTest.ExitCodes | Should -Be @($Code)
+        }
+
+        It 'takes a file by its name in the output folder' {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'data/full-v41-clean-3hosts.json') -Destination (Join-Path $folder 'base.json')
+            Invoke-App -Arguments '-NoMenu', '-Compare', 'base.json', '-OutFolder', $folder
+            Get-PSWScreenText | Should -Match 'COMPARISON WITH THE SAVED SCAN'
+            $global:AppTest.ExitCodes | Should -Be @(0)
+        }
+
+        It 'a damaged newest report: exit code 1, but this scan is saved' {
+            Set-Content -LiteralPath (Join-Path $folder 'PowerSweep_20200101_000000.json') -Value '{ "Hosts": '
+            Invoke-App -Arguments '-NoMenu', '-Compare', 'Latest', '-OutFolder', $folder
+            Get-PSWScreenText | Should -Match 'Not compared: .* is not valid JSON'
+            @(Get-ChildItem -LiteralPath $folder).Count | Should -Be 2
+            $global:AppTest.ExitCodes | Should -Be @(1)
         }
     }
 }

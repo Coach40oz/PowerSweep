@@ -175,6 +175,45 @@ With both off, PowerSweep asks after each scan whether to save a CSV file.
 | A | Help and about |
 | Q | Quit |
 
+### Unattended use (RMM or scheduled task)
+
+With `-NoMenu` the full version runs one scan and ends. It never asks anything and never waits for a key. The report goes to the output as plain lines, and the exit code says how it went. (PowerSweep Lite has a menu only.)
+
+| Parameter | Meaning |
+|-----------|---------|
+| `-NoMenu` | Run one scan and end |
+| `-Range <text>` | What to scan: `192.168.1.0/24`, `192.168.1.10-192.168.1.50`, `192.168.1.10-50` or a single address. Default: the local network |
+| `-ScanProfile Quick\|Full\|Security` | A built-in profile. Without it: 300 ms, 128 probes, default ports, shares and vulnerabilities |
+| `-Ports <text>` | `22,80,443`, `8000-8010` or `default`. Also turns the port scan on |
+| `-TimeoutMs <n>` | Timeout, 100 to 5000 |
+| `-Probes <n>` | Parallel probes, 1 to 512 |
+| `-OutFolder <path>` | Folder for the files, created when missing. Default: Desktop; give one when no user is signed in |
+| `-Csv`, `-Json` | Save the scan in that format |
+| `-Compare <path or Latest>` | Compare with that JSON report. `Latest` is the newest `PowerSweep_*.json` in the output folder from before this run. Turns `-Json` on, so that the next run has something to compare with. No earlier report is not an error |
+| `-AlertOnChange` | With `-Compare`: exit code 2 when hosts are new, removed or changed. Another MAC address alone does not count |
+
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | The scan ran to the end |
+| 1 | It could not run, save or compare: a wrong parameter value, no usable network, a folder that is not writable. The output says why |
+| 2 | Only with `-AlertOnChange`: something changed |
+
+From a file:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Tools\powersweep.ps1 -NoMenu -Range 10.0.0.0/24 -Compare Latest -AlertOnChange -OutFolder C:\Scans\Office
+```
+
+Without saving a file:
+```powershell
+powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1))) -NoMenu -Range 10.0.0.0/24 -Json -OutFolder C:\Scans\Office"
+```
+
+- **Use one output folder per network**, so that `Latest` is always a scan of the same network.
+- **Share discovery signs in to other hosts with the account that runs the script.** Under an RMM that is often SYSTEM, which signs in as the computer account. To scan without it, use `-ScanProfile Quick` (add `-Ports default` for the ports).
+- **More than 10,000 addresses** are scanned without asking.
+- **In a script of your own** that goes on after PowerSweep, or at a prompt, the exit code is in `$LASTEXITCODE`; PowerSweep ends the process only when nothing comes after it.
+- **Without `-NoMenu`** the parameters preset the menu, and the menu opens as always.
+
 ### Scan Profiles
 
 PowerSweep includes three built-in scan profiles:

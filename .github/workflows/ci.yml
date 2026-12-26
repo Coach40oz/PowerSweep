@@ -48,3 +48,44 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "$file ended with exit code $LASTEXITCODE" }
               if ($output -notmatch 'Enter your choice|Start scan') { throw "$file did not reach its menu" }
           }
+
+      - name: Unattended scan
+        timeout-minutes: 5
+        run: |
+          # Both ways to start an unattended run, from a real command line. $LASTEXITCODE is the exit code of the process.
+          $folder = Join-Path $env:RUNNER_TEMP 'unattended'
+          $block = "& ([scriptblock]::Create([IO.File]::ReadAllText('$PWD/powersweep.ps1')))"
+          function Assert-Run([string]$What, [int]$ExitCode, [string]$Pattern, [int]$Files, [string]$Output) {
+              "--- $What, exit code $LASTEXITCODE"
+              $Output
+              if ($LASTEXITCODE -ne $ExitCode) { throw "${What}: exit code $LASTEXITCODE instead of $ExitCode" }
+              if ($Output -notmatch $Pattern) { throw "${What}: '$Pattern' is missing in the output" }
+              if ($Output -match "`r(?!`n)|Esc stops|Type a key|Q quit|\(y/N\)") { throw "${What}: there is a prompt or a progress line in the output" }
+              $reports = @(Get-ChildItem -Path $folder -Filter 'PowerSweep_*.json' -ErrorAction SilentlyContinue | Sort-Object Name)
+              if ($reports.Count -ne $Files) { throw "${What}: $($reports.Count) JSON files instead of $Files" }
+              foreach ($report in $reports) {
+                  $json = Get-Content -LiteralPath $report.FullName -Raw | ConvertFrom-Json
+                  if (-not $json.ScanMetadata.Completed) { throw "${What}: $($report.Name) is not a complete report" }
+              }
+          }
+          $output = ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File ./powersweep.ps1 -NoMenu -Range 127.0.0.1-3 -ScanProfile Quick -Json -OutFolder $folder | Out-String
+          Assert-Run 'File' 0 'Hosts found: \d of 3' 1 $output
+          $output = ${{ matrix.shell }} -NoProfile -Command "$block -NoMenu -Range 127.0.0.1-3 -ScanProfile Quick -Compare Latest -AlertOnChange -OutFolder '$folder'" | Out-String
+          Assert-Run 'Command' 0 '0 new, 0 removed, 0 changed' 2 $output
+
+          # Exit code 2: a port that was open in the first of two runs is closed in the second.
+          $listener = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback, 0)
+          $listener.Start()
+          $port = $listener.LocalEndpoint.Port
+          $change = "-NoMenu -Range 127.0.0.1 -ScanProfile Quick -Ports $port -Compare Latest -AlertOnChange -OutFolder".Split(' ')
+          try { $output = ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File ./powersweep.ps1 @change $folder | Out-String }
+          finally { $listener.Stop() }
+          Assert-Run 'Port open' 0 "any open port: 1" 3 $output
+          $output = ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File ./powersweep.ps1 @change $folder | Out-String
+          Assert-Run 'Port closed' 2 "closed $port" 4 $output
+
+          $output = ${{ matrix.shell }} -NoProfile -ExecutionPolicy Bypass -File ./powersweep.ps1 -NoMenu -Range 127.0.0.1/99 -Json -OutFolder $folder | Out-String
+          Assert-Run 'Bad value, file' 1 "-Range '127.0.0.1/99' is not usable" 4 $output
+          $output = ${{ matrix.shell }} -NoProfile -Command "$block -NoMenu -Range 127.0.0.1/99 -Json -OutFolder '$folder'" | Out-String
+          Assert-Run 'Bad value, command' 1 "-Range '127.0.0.1/99' is not usable" 4 $output
+          exit 0
