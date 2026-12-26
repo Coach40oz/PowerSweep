@@ -209,13 +209,13 @@ With `-NoMenu` the full version runs one scan and ends. It never asks anything a
 | `-Probes <n>` | Parallel probes, 1 to 512 |
 | `-OutFolder <path>` | Folder for the files, created when missing. Default: Desktop; give one when no user is signed in |
 | `-Csv`, `-Json` | Save the scan in that format |
-| `-Compare <path or Latest>` | Compare with that JSON report. `Latest` is the newest `PowerSweep_*.json` in the output folder from before this run. Turns `-Json` on, so that the next run has something to compare with. No earlier report is not an error |
+| `-Compare <path or Latest>` | Compare with that JSON report. `Latest` is the newest report in the output folder from before this run; only files that still have the name PowerSweep gave them count (`PowerSweep_<date>_<time>.json`). Turns `-Json` on, so that the next run has something to compare with. No earlier report is not an error |
 | `-AlertOnChange` | With `-Compare`: exit code 2 when hosts are new, removed or changed. Another MAC address alone does not count |
 
 | Exit code | Meaning |
 |-----------|---------|
 | 0 | The scan ran to the end |
-| 1 | It could not run, save or compare: a wrong parameter value, no usable network, a folder that is not writable. The output says why |
+| 1 | It could not run, save or compare: a wrong parameter value, no usable network, a folder that is not writable, an earlier report with no address in common. The output says why |
 | 2 | Only with `-AlertOnChange`: something changed |
 
 From a file:
@@ -225,14 +225,25 @@ powershell -NoProfile -ExecutionPolicy Bypass -File C:\Tools\powersweep.ps1 -NoM
 
 Without saving a file:
 ```powershell
-powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1))) -NoMenu -Range 10.0.0.0/24 -Json -OutFolder C:\Scans\Office"
+powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1))) -NoMenu -Range 10.0.0.0/24 -Json -OutFolder C:\Scans\Office; exit $LASTEXITCODE"
+```
+This is the line for a scheduled task, an RMM tool or `cmd`. To try it at a PowerShell prompt, put single quotes around the command instead; in double quotes the prompt would fill in its own `$LASTEXITCODE`.
+
+From a script of your own:
+```powershell
+& C:\Tools\powersweep.ps1 -NoMenu -Range 10.0.0.0/24 -Compare Latest -AlertOnChange -OutFolder C:\Scans\Office
+$code = $LASTEXITCODE
+# Send a mail, write a log ...
+exit $code
 ```
 
 - **Pin the version** in a job that runs by itself: use a release tag such as `v5.1.0` in place of `main` in the address, so that the job runs the same script until you change it.
 - **Use one output folder per network**, so that `Latest` is always a scan of the same network.
 - **Share discovery signs in to other hosts with the account that runs the script.** Under an RMM that is often SYSTEM, which signs in as the computer account. To scan without it, use `-ScanProfile Quick` (add `-Ports default` for the ports).
 - **More than 10,000 addresses** are scanned without asking.
-- **In a script of your own** that goes on after PowerSweep, or at a prompt, the exit code is in `$LASTEXITCODE`; PowerSweep ends the process only when nothing comes after it.
+- **The process ends with the exit code by itself only when PowerSweep is the whole command**, as in the first example. Inside a script, a block, a function, `try` or a pipeline, the code is in `$LASTEXITCODE`, and [PowerShell ends with 0 or 1](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1#parameters) unless your last line is `exit $LASTEXITCODE`.
+- **An address that could not be probed** (the ping could not even be sent) is noted in the report, and a comparison leaves it out: it counts neither as new nor as removed.
+- **Ports are compared only when both scans checked ports.** With a scan that did not, for example one with `-ScanProfile Quick`, the output says that open ports are not compared.
 - **Without `-NoMenu`** the parameters preset the menu, and the menu opens as always.
 
 ### Scan Profiles
@@ -270,7 +281,7 @@ Track network changes over time:
 3. Press `C`. Enter takes the newest report in the export folder; you can also type a file name or a path
 4. See new hosts, removed hosts, and changes in ports, name, MAC address and shares
 
-Only what both scans covered is compared: the same addresses, the same ports, and shares if both looked for them. PowerSweep says so when something is left out.
+Only what both scans covered is compared: the same addresses, the same ports, and shares if both looked for them. An address that one of the scans could not probe is left out, too, instead of being called new or removed. PowerSweep says so when something is left out.
 
 ### Saving & Loading Configuration
 
