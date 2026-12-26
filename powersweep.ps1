@@ -11,7 +11,21 @@
     Or from a file:
         powershell -ExecutionPolicy Bypass -File .\powersweep.ps1
 
+    Parameters, for an RMM tool or a scheduled task. Without -NoMenu they preset the menu.
+        -NoMenu                             run one scan and end, without any prompt
+        -Range <text>                       192.168.1.0/24, a-b, 192.168.1.10-50 or one address (default: local network)
+        -ScanProfile Quick|Full|Security    as menu key 1
+        -Ports <text>                       22,80,443 or 8000-8010, or default (turns the port scan on)
+        -TimeoutMs <100-5000>, -Probes <1-512>
+        -OutFolder <path>                   where files go (default: Desktop), created when missing
+        -Csv, -Json                         save the scan in that format
+        -Compare <path or Latest>           compare with that JSON report, or the newest one in the folder; turns -Json on
+        -AlertOnChange                      with -Compare: exit code 2 when something changed
+    Exit codes with -NoMenu: 0 the scan ran to the end, 1 it could not run or could not save, 2 see -AlertOnChange.
+
     Scan only networks you are allowed to scan.
+.EXAMPLE
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\powersweep.ps1 -NoMenu -Range 10.0.0.0/24 -Json -OutFolder C:\Scans
 .NOTES
     Author:   Ulises Paiz
     Version:  5.0
@@ -2062,6 +2076,13 @@ function Get-PSWNewestReport {
     return ''
 }
 
+function Resolve-PSWReportPath {
+    # Where a report is that was named by the user. A name without a folder: the export folder is where the reports are.
+    param([string]$Name, [string]$Folder)
+    if (($Name -match '[\\/:]') -or (Test-Path -LiteralPath $Name)) { return $Name }
+    try { return (Join-Path (Resolve-PSWExportFolder -Path $Folder) $Name) } catch { return $Name }
+}
+
 function Import-PSWScanReport {
     # Reads a saved JSON report (v4.1 or v5.0) into the shape of a finished scan, or throws a readable message.
     param([string]$Path)
@@ -2417,6 +2438,14 @@ function Show-PSWHelp {
 # ---------------------------------------------------------------- settings: one function per key ----------------------------
 # Every action leaves its outcome in State.Status (one line) and State.Warnings; the menu loop prints both after the redraw.
 
+function Use-PSWProfile {
+    # Takes over the settings of a built-in profile.
+    param([hashtable]$Settings, [string]$Name)
+    $entry = Get-PSWScanProfile -Name $Name
+    foreach ($key in 'Timeout', 'ThreadCount', 'ScanPorts', 'DiscoverShares', 'VulnerabilityScan', 'CustomPorts') { $Settings[$key] = $entry[$key] }
+    $Settings.ScanProfile = $entry.Name
+}
+
 function Set-PSWProfileChoice {
     # Key 1: takes over the settings of a built-in profile.
     param([hashtable]$State)
@@ -2432,9 +2461,8 @@ function Set-PSWProfileChoice {
         if (-not $answer) { return }
         if ('1', '2', '3' -contains $answer) { $answer = $names[[int]$answer - 1] }
         if ($names -contains $answer) {
+            Use-PSWProfile -Settings $State.Settings -Name $answer
             $entry = Get-PSWScanProfile -Name $answer
-            foreach ($key in 'Timeout', 'ThreadCount', 'ScanPorts', 'DiscoverShares', 'VulnerabilityScan', 'CustomPorts') { $State.Settings[$key] = $entry[$key] }
-            $State.Settings.ScanProfile = $entry.Name
             $State.Status = 'Profile {0}: timeout {1} ms, {2}' -f $entry.Name, $entry.Timeout, (Format-PSWCount -Count $entry.ThreadCount -Noun 'parallel probe')
             return
         }
@@ -2615,7 +2643,7 @@ function Invoke-PSWScan {
     $settings = $State.Settings
     $range = Resolve-PSWScanRange -Start $settings.StartIP -End $settings.EndIP
     if (-not $range.IsValid) { $State.Warnings = @('Set an IP range first (2)'); $State.Redraw = $false; return }
-    if ($range.Count -gt 10000) {
+    if (($range.Count -gt 10000) -and (-not $State.Unattended)) {
         $estimate = Get-PSWScanEstimate -Count $range.Count -TimeoutMs $settings.Timeout -MaxConcurrency $settings.ThreadCount
         if (-not (Read-PSWYesNo -Prompt "$($range.Count) addresses, $estimate. Scan them all?")) { $State.Status = 'Scan cancelled'; return }
     }
@@ -2639,7 +2667,8 @@ function Invoke-PSWScan {
         $color = 'Yellow'
         if ($problem[0] -like 'Could not probe*') { $color = 'Red' }
         foreach ($line in $problem) { Write-PSWReportLine -Text $line -Color $color }
-        return
+        # Unattended, an empty network is a result like any other: it is saved and compared.
+        if ((-not $State.Unattended) -or ($color -eq 'Red')) { return }
     }
 
     # One Esc ends the whole scan: every later step is skipped.
@@ -2773,10 +2802,8 @@ function Compare-PSWLastScan {
         if (($null -eq $answer) -or ($answer -eq 'N')) { return }
         if (-not $answer) { $answer = $newest }
         if (-not $answer) { return }
-        # A name without a folder: the export folder is where the reports are.
-        if (($answer -notmatch '[\\/:]') -and (-not (Test-Path -LiteralPath $answer))) { try { $answer = Join-Path (Resolve-PSWExportFolder -Path $folder) $answer } catch { $null = $_ } }
         $saved = $null
-        try { $saved = Import-PSWScanReport -Path $answer }
+        try { $saved = Import-PSWScanReport -Path (Resolve-PSWReportPath -Name $answer -Folder $folder) }
         catch { Write-PSWReportLine -Text $_.Exception.Message -Color 'Yellow'; continue }
         Show-PSWComparison -Comparison (Compare-PSWScan -Previous $saved -Current $State.LastScan)
         $State.Status = ''
@@ -2785,11 +2812,192 @@ function Compare-PSWLastScan {
     }
 }
 
+# ---------------------------------------------------------------- parameters and unattended runs ----------------------------
+
+function ConvertFrom-PSWArgument {
+    # The command line as a table: '-Range', '10.0.0.0/24', '-Json' -> @{ Range = '10.0.0.0/24'; Json = $true }. PURE.
+    # The script has no param() block, because "irm ... | iex" would leave its variables in the session of the user.
+    param([object[]]$Arguments)
+    $result = [pscustomobject]@{ Error = ''; Values = @{} }
+    $texts = 'Range', 'ScanProfile', 'Ports', 'TimeoutMs', 'Probes', 'OutFolder', 'Compare'
+    $switches = 'NoMenu', 'Csv', 'Json', 'AlertOnChange'
+    # Also the long dashes that word processors make of a hyphen; PowerShell itself accepts them, too.
+    $pattern = '\A[-\u2013-\u2015]([A-Za-z]+)(:?)((?s).*)\z'
+    $list = @($Arguments | Where-Object { $null -ne $_ })
+    for ($i = 0; $i -lt $list.Count; $i++) {
+        if ("$($list[$i])" -notmatch $pattern) { $result.Error = "'$(@($list[$i]) -join ',')' does not belong to a parameter."; return $result }
+        $name = @(($texts + $switches) | Where-Object { $_ -eq $Matches[1] })
+        $hasColon = [bool]$Matches[2]
+        $value = $Matches[3]
+        if (($name.Count -eq 0) -or ($value -and (-not $hasColon))) {
+            $result.Error = "'$($list[$i])' is not a parameter of PowerSweep. There are: -$(($switches + $texts) -join ', -')."
+            return $result
+        }
+        $name = $name[0]
+        if ($result.Values.ContainsKey($name)) { $result.Error = "-$name was given twice."; return $result }
+        $isSwitch = ($switches -contains $name)
+        if ($isSwitch -and (-not $hasColon)) { $result.Values[$name] = $true; continue }
+        if (-not $value) {
+            # A number may be negative; anything else with a dash in front is the next parameter.
+            if ((($i + 1) -ge $list.Count) -or ("$($list[$i + 1])" -match $pattern)) { $result.Error = "-$name needs a value."; return $result }
+            $i++
+            $value = @($list[$i]) -join ','                  # PowerShell makes a list of 22,80
+        }
+        if ($isSwitch) {
+            if ("$value" -notmatch '\A\$?(true|false)\z') { $result.Error = "-$name '$value' is not usable: it must be true or false."; return $result }
+            $value = ($Matches[1] -eq 'true')
+        }
+        $result.Values[$name] = $value
+    }
+    return $result
+}
+
+function Set-PSWParameter {
+    # Checks the values of the command line and takes them over into the settings. Returns '' or what is wrong, in one sentence.
+    param([hashtable]$State, [hashtable]$Values)
+    $settings = $State.Settings
+    $wrong = "-{0} '{1}' is not usable: {2}"
+    if ($Values['AlertOnChange'] -and (-not $Values.ContainsKey('Compare'))) { return '-AlertOnChange needs -Compare.' }
+    if ($Values.ContainsKey('Range')) {
+        $range = Resolve-PSWScanRange -Start $Values.Range
+        if (-not $range.IsValid) { return ($wrong -f 'Range', $Values.Range, $range.Error) }
+        $settings.StartIP = $range.StartIP
+        $settings.EndIP = $range.EndIP
+        if ($range.Note) { $State.Warnings += $range.Note }
+    }
+    if ($Values.ContainsKey('ScanProfile')) {
+        if (@('Quick', 'Full', 'Security') -notcontains $Values.ScanProfile) { return ($wrong -f 'ScanProfile', $Values.ScanProfile, 'it must be Quick, Full or Security.') }
+        Use-PSWProfile -Settings $settings -Name $Values.ScanProfile
+    }
+    if ($Values.ContainsKey('Ports')) {
+        $list = ConvertTo-PSWPortList -Text $Values.Ports
+        if (($Values.Ports.Trim() -ne 'default') -and (-not $list.IsValid)) { return ($wrong -f 'Ports', $Values.Ports, $list.Error) }
+        $settings.CustomPorts = $list.Ports                  # empty for "default": the default list
+        $settings.ScanPorts = $true
+        $settings.ScanProfile = 'Custom'
+    }
+    foreach ($rule in @(@{ Name = 'TimeoutMs'; Key = 'Timeout'; Min = 100; Max = 5000 }, @{ Name = 'Probes'; Key = 'ThreadCount'; Min = 1; Max = 512 })) {
+        if (-not $Values.ContainsKey($rule.Name)) { continue }
+        $number = 0
+        $text = $Values[$rule.Name]
+        if (($text -match '\A[0-9]{1,6}\z')) { $number = [int]$text }
+        if (($number -lt $rule.Min) -or ($number -gt $rule.Max)) { return ($wrong -f $rule.Name, $text, "it must be a whole number from $($rule.Min) to $($rule.Max).") }
+        if ($number -ne $settings[$rule.Key]) { $settings.ScanProfile = 'Custom' }
+        $settings[$rule.Key] = $number
+    }
+    if ($Values.ContainsKey('OutFolder')) {
+        if (-not $Values.OutFolder.Trim()) { return ($wrong -f 'OutFolder', $Values.OutFolder, 'no folder was given.') }
+        try { $settings.ExportPath = Resolve-PSWExportFolder -Path $Values.OutFolder }
+        catch { return ($wrong -f 'OutFolder', $Values.OutFolder, $_.Exception.Message) }
+    }
+    $settings.ExportResults = [bool]$Values['Csv']
+    $settings.ExportJSON = [bool]$Values['Json']
+    if ($Values.ContainsKey('Compare')) {
+        $State.CompareWith = 'Latest'
+        if ($Values.Compare.Trim() -ne 'Latest') {
+            # Read before the scan: nobody should wait for a scan to learn that the file does not exist.
+            try { $State.CompareWith = Import-PSWScanReport -Path (Resolve-PSWReportPath -Name $Values.Compare -Folder $settings.ExportPath) }
+            catch { return ($wrong -f 'Compare', $Values.Compare, $_.Exception.Message) }
+        }
+        if (-not $settings.ExportJSON) { $State.Warnings += '-Compare turns -Json on, so that the next run has a report to compare with.' }
+        $settings.ExportJSON = $true
+        if (-not $Values['NoMenu']) { $State.Warnings += '-Compare compares by itself only with -NoMenu. Here, press C after the scan.' }
+    }
+    return ''
+}
+
+function Invoke-PSWUnattended {
+    # One scan without anybody there. Returns the exit code: 0 done, 1 could not scan, save or compare, 2 something changed.
+    param([hashtable]$State, [bool]$AlertOnChange)
+    # Everything called from here finds these two instead of the real ones, also when the script runs in a visible window:
+    # no progress line, no key press, no question.
+    function Test-PSWInteractive { return $false }
+    function Read-PSWLine { return $null }
+
+    $settings = $State.Settings
+    Show-PSWHeader -Text "PowerSweep $($State.Version)"
+    foreach ($warning in $State.Warnings) { Write-PSWReportLine -Text $warning -Color 'Yellow' }
+    if (-not $settings.StartIP) { Write-PSWSegment -Text 'No active IPv4 network was found. Say with -Range what to scan.' -Color 'Red'; return 1 }
+
+    # Chosen before the scan, so it can never be the file that this run writes.
+    $saved = $State.CompareWith
+    $file = ''
+    if ($saved -is [string]) { $file = Get-PSWNewestReport -Folder $settings.ExportPath }
+    try { Invoke-PSWScan -State $State }
+    catch { Write-PSWSegment -Text ('The scan failed: ' + $_.Exception.Message) -Color 'Red'; return 1 }
+    if (-not $State.LastScan) { return 1 }                   # the reason is on the screen
+    $code = 0
+    if (@($State.LastScan.Files).Count -lt ([int]$settings.ExportResults + [int]$settings.ExportJSON)) { $code = 1 }
+    if ($null -eq $saved) { return $code }
+
+    if ($saved -is [string]) {
+        if (-not $file) { Write-PSWReportLine -Text 'Nothing to compare with yet: there is no earlier report in the folder.' -Color 'Yellow'; return $code }
+        Write-PSWSegment -Text "Comparing with: $file"
+        try { $saved = Import-PSWScanReport -Path $file }
+        catch { Write-PSWSegment -Text ('Not compared: ' + $_.Exception.Message) -Color 'Red'; return 1 }
+    }
+    $comparison = Compare-PSWScan -Previous $saved -Current $State.LastScan
+    Show-PSWComparison -Comparison $comparison
+    $changes = @($comparison.NewHosts).Count + @($comparison.RemovedHosts).Count + @($comparison.ChangedHosts).Count
+    if ($AlertOnChange -and ($changes -gt 0) -and ($code -eq 0)) { $code = 2 }
+    return $code
+}
+
+function Test-PSWOneCommandProcess {
+    # True when PowerShell was started for one file or command and ends after it: -File, -Command, -EncodedCommand or the
+    # same without the name, and no -NoExit. False for a window with a prompt and for commands from standard input. PURE.
+    param([string[]]$ProcessArguments)
+    $found = $false
+    for ($i = 1; $i -lt @($ProcessArguments).Count; $i++) {  # the first one is the program itself
+        $name = ''
+        if ($ProcessArguments[$i] -match '\A(?:--|[-/\u2013-\u2015])([A-Za-z]+)\z') { $name = $Matches[1] }
+        if ($name -match '\Anoe') { return $false }
+        if (-not $name) { return ($found -or ($ProcessArguments[$i] -ne '-')) }
+        if ($name -match '\A(f|fi|fil|file|c|co|com\w*|cwa)\z') { return ((($i + 1) -lt $ProcessArguments.Count) -and ($ProcessArguments[$i + 1] -ne '-')) }
+        # Unlike the others, an encoded command may stand before further options.
+        if ($name -match '\A(e|ec|en|enc|encodedc\w*)\z') { $found = $true; $i++; continue }
+        # Options with a value of their own; the rest are switches.
+        if ($name -match '\A(ep|ex\w*|if|inp\w*|o|of|ou\w*|v\w*|w\w*|ps\w*|con\w*|cus\w*|set\w*|ea|encodeda\w*)\z') { $i++ }
+    }
+    return $found
+}
+
+function Test-PSWLastStatement {
+    # True when no caller has anything left to do after this script. Get-PSCallStack knows the statement each caller is in.
+    $frames = @(Get-PSCallStack)
+    $first = -1
+    # Start-PowerSweep, then the "& { }" block around it, then the script itself and whoever called it.
+    for ($i = 0; $i -lt $frames.Count; $i++) { if ($frames[$i].FunctionName -eq 'Start-PowerSweep') { $first = $i + 2 } }
+    if (($first -lt 0) -or ($first -ge $frames.Count)) { return $false }
+    foreach ($frame in $frames[$first..($frames.Count - 1)]) {
+        $position = $frame.Position
+        if ($null -eq $position) { continue }                # not PowerShell code
+        $rest = $position.StartScriptPosition.GetFullScript().Substring($position.EndOffset)
+        if (($rest -replace '#[^\n]*') -match '[^\s;]') { return $false }              # comments: a signature may follow
+    }
+    return $true
+}
+
+function Exit-PSWRun {
+    # Hands the exit code over. The only "exit" of the script: it runs only where the process would end anyway, so it can
+    # neither close the window of a user nor cut off the rest of a script that called this one. Everybody else reads
+    # $LASTEXITCODE.
+    param([int]$Code)
+    $isLast = $false
+    try { $isLast = (($Host.Name -eq 'ConsoleHost') -and ($NestedPromptLevel -eq 0) -and (Test-PSWOneCommandProcess -ProcessArguments ([System.Environment]::GetCommandLineArgs())) -and (Test-PSWLastStatement)) }
+    catch { $isLast = $false }
+    if ($isLast) { exit $Code }
+    $global:LASTEXITCODE = $Code
+}
+
 # ---------------------------------------------------------------- menu loop -------------------------------------------------
 
 function Start-PowerSweep {
-    # Entry point: title, network and menu, then one key after the other until Q.
+    # Entry point: title, network and menu, then one key after the other until Q. With -NoMenu one scan and an exit code.
+    param([object[]]$Arguments)
     if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+        # An error makes the exit code 1 here; Exit-PSWRun would not be allowed to look at the process.
+        if (@($Arguments) -like '-NoMenu*') { throw "PowerSweep needs Full Language mode; this session is $($ExecutionContext.SessionState.LanguageMode)." }
         Write-Host "PowerSweep needs Full Language mode; this session is $($ExecutionContext.SessionState.LanguageMode) (a security policy of this PC)."
         return
     }
@@ -2797,21 +3005,34 @@ function Start-PowerSweep {
         Version = 'v5.0'; NetworkInfo = $null; LastScan = $null
         ReportShown = $false                                 # from the first scan on the screen is never cleared again
         DropKeys = $true                                     # keys typed during the launch or a scan must not answer the next menu prompt
+        Unattended = $false; CompareWith = $null             # -NoMenu; -Compare: 'Latest' or the report that was read
         Status = ''; Warnings = @(); Redraw = $true; ShowNetwork = $false; ShowHint = $false     # set by each action
         Settings = @{
             StartIP = ''; EndIP = ''; Timeout = 300; ThreadCount = 128; ScanPorts = $true; DiscoverShares = $true; VulnerabilityScan = $true
             ExportResults = $false; ExportJSON = $false; ExportPath = ''; CustomPorts = @(); ScanProfile = 'Custom'
         }
     }
+    $parameters = ConvertFrom-PSWArgument -Arguments $Arguments
+    $problem = $parameters.Error
+    if (-not $problem) { $problem = Set-PSWParameter -State $state -Values $parameters.Values }
+    if ($problem) { Write-PSWSegment -Text $problem -Color 'Red'; Exit-PSWRun -Code 1; return }
+    if ($parameters.Values['NoMenu']) {
+        $state.Unattended = $true
+        if (-not $state.Settings.StartIP) { Set-PSWLocalRange -State $state }
+        Exit-PSWRun -Code (Invoke-PSWUnattended -State $state -AlertOnChange ([bool]$parameters.Values['AlertOnChange']))
+        return
+    }
+
     $oldTitle = $null
     try { $oldTitle = $Host.UI.RawUI.WindowTitle; $Host.UI.RawUI.WindowTitle = "PowerSweep $($state.Version)" } catch { $oldTitle = $null }
     try {
         Clear-PSWScreen
         Show-PSWBanner -Version $state.Version -Tagline 'Network scanner by Ulises Paiz: devices, ports, shares, risks' -Animate
         $state.NetworkInfo = Get-PSWNetworkInfo
-        if ($null -ne $state.NetworkInfo) { $state.Settings.StartIP = $state.NetworkInfo.FirstIP; $state.Settings.EndIP = $state.NetworkInfo.LastIP }
+        if (($null -ne $state.NetworkInfo) -and (-not $state.Settings.StartIP)) { $state.Settings.StartIP = $state.NetworkInfo.FirstIP; $state.Settings.EndIP = $state.NetworkInfo.LastIP }
         Show-PSWNetworkInfo -Info $state.NetworkInfo
         Show-PSWMainMenu -State $state
+        foreach ($warning in $state.Warnings) { Write-PSWReportLine -Text $warning -Color 'Yellow' }
 
         $blankLines = 0
         while ($true) {
@@ -2875,6 +3096,6 @@ function Start-PowerSweep {
 
 #endregion PowerSweep.App
 
-Start-PowerSweep
+Start-PowerSweep $args[0]
 
-}
+} $args

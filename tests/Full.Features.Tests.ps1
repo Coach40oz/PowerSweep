@@ -1288,3 +1288,81 @@ Describe 'Settings file' {
         [System.IO.Path]::IsPathRooted((Get-PSWDefaultConfigPath)) | Should -BeTrue
     }
 }
+
+Describe 'ConvertFrom-PSWArgument' {
+    It 'reads names in any case, values, lists, colons and switches' {
+        $result = ConvertFrom-PSWArgument -Arguments '-nomenu', '-RANGE', '10.0.0.1-10.0.0.9', '-Ports', @(22, '8000-8010'), '-TimeoutMs', 400, '-OutFolder:C:\My Scans', '-Json:', $true, '-Csv:$false', '-Compare:', 'Latest'
+        $result.Error | Should -BeNullOrEmpty
+        $result.Values.Count | Should -Be 8
+        $result.Values.NoMenu | Should -BeTrue
+        $result.Values.Range | Should -BeExactly '10.0.0.1-10.0.0.9'
+        $result.Values.Ports | Should -BeExactly '22,8000-8010'
+        $result.Values.TimeoutMs | Should -BeExactly '400'
+        $result.Values.OutFolder | Should -BeExactly 'C:\My Scans'
+        $result.Values.Json | Should -BeTrue
+        $result.Values.Csv | Should -BeFalse
+        $result.Values.Compare | Should -BeExactly 'Latest'
+    }
+
+    It 'takes nothing at all: <Case>' -ForEach @(@{ Case = 'null'; Value = $null }, @{ Case = 'an empty list'; Value = @() }) {
+        $result = ConvertFrom-PSWArgument -Arguments $Value
+        $result.Error | Should -BeNullOrEmpty
+        $result.Values.Count | Should -Be 0
+    }
+
+    It 'understands the long dash of a word processor' {
+        (ConvertFrom-PSWArgument -Arguments ([string][char]0x2013 + 'NoMenu')).Values.NoMenu | Should -BeTrue
+    }
+
+    It 'says what is wrong: <Text>' -ForEach @(
+        @{ Text = '-NoMenuu'; Message = "'-NoMenuu' is not a parameter*-NoMenu*" }
+        @{ Text = '-Range'; Message = '-Range needs a value.' }
+        @{ Text = '-Range|-Json'; Message = '-Range needs a value.' }
+        @{ Text = '10.0.0.1'; Message = "'10.0.0.1' does not belong to a parameter." }
+        @{ Text = '-Ports|22|80'; Message = "'80' does not belong to a parameter." }
+        @{ Text = '-Json|-json'; Message = '-Json was given twice.' }
+        @{ Text = '-Json:maybe'; Message = "-Json 'maybe' is not usable*" }
+        @{ Text = '-Range10.0.0.1'; Message = "'-Range10.0.0.1' is not a parameter*" }
+    ) {
+        (ConvertFrom-PSWArgument -Arguments $Text.Split('|')).Error | Should -BeLike $Message
+    }
+}
+
+Describe 'Test-PSWOneCommandProcess' {
+    It '<Expected> for: powershell <Line>' -ForEach @(
+        @{ Expected = $true; Line = '-NoProfile -ExecutionPolicy Bypass -File powersweep.ps1 -NoMenu' }
+        @{ Expected = $true; Line = '-ep bypass -f powersweep.ps1 -NoExit' }          # that -NoExit belongs to the script
+        @{ Expected = $true; Line = '-NoProfile -Command iex' }
+        @{ Expected = $true; Line = '-w hidden -c iex' }
+        @{ Expected = $true; Line = '/NonInteractive /c iex' }
+        @{ Expected = $true; Line = '-EncodedCommand aQBlAHgA' }
+        @{ Expected = $true; Line = '-enc aQBlAHgA -NoProfile' }
+        @{ Expected = $true; Line = 'powersweep.ps1 -NoMenu' }
+        @{ Expected = $false; Line = '' }
+        @{ Expected = $false; Line = '-NoLogo -NoProfile' }
+        @{ Expected = $false; Line = '-ExecutionPolicy Bypass' }
+        @{ Expected = $false; Line = '-NonInteractive' }
+        @{ Expected = $false; Line = '-NoExit -File powersweep.ps1' }
+        @{ Expected = $false; Line = '-noe -c iex' }
+        @{ Expected = $false; Line = '-enc aQBlAHgA -NoExit' }
+        @{ Expected = $false; Line = '-Command -' }
+        @{ Expected = $false; Line = '-File -' }
+        @{ Expected = $false; Line = '-' }
+        @{ Expected = $false; Line = '-WorkingDirectory C:\Scans' }
+    ) {
+        Test-PSWOneCommandProcess -ProcessArguments (@('powershell.exe') + @($Line -split ' ' -ne '')) | Should -Be $Expected
+    }
+
+    It 'a process without any arguments is a prompt' {
+        Test-PSWOneCommandProcess -ProcessArguments @() | Should -BeFalse
+    }
+}
+
+Describe 'Exit-PSWRun' {
+    It 'only sets LASTEXITCODE when a caller has more to do, as this test has' {
+        $global:LASTEXITCODE = 0
+        Exit-PSWRun -Code 2
+        $global:LASTEXITCODE | Should -Be 2
+        $global:LASTEXITCODE = 0
+    }
+}
