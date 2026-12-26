@@ -1296,9 +1296,15 @@ function Invoke-PSWDiscovery {
         if (($record.MAC -eq 'Unknown') -and $neighbors.MAC.ContainsKey($record.IPAddress)) { $record.MAC = $neighbors.MAC[$record.IPAddress] }
         $record.DeviceType = Get-PSWDeviceType -IPAddress $record.IPAddress -Hostname $record.Hostname -Ports $record.Ports -Gateway $gateway
     }
+    $probeErrors = [long]$failed.Count
+    # Addresses about which nothing is known, as numbers: there can be thousands. This PC is known, ping or not.
+    foreach ($record in $hosts) { [void]$failed.Remove($record.IPNumber) }
+    $unprobed = New-Object 'long[]' $failed.Count
+    $failed.CopyTo($unprobed)
+    [array]::Sort($unprobed)
     return [pscustomobject]@{
         Hosts = $hosts; Scanned = $scanned; Cancelled = $cancelled; ElapsedMs = [long]$clock.ElapsedMilliseconds
-        ProbeErrors = [long]$failed.Count; LastError = $lastError; Notes = [string[]]$scan.Notes.ToArray()
+        ProbeErrors = $probeErrors; LastError = $lastError; Notes = [string[]]$scan.Notes.ToArray(); Unprobed = $unprobed
     }
 }
 

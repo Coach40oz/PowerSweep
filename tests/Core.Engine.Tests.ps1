@@ -267,7 +267,9 @@ Describe 'Discovery of an office network (/24, 30 live hosts)' {
     }
 
     It 'returns only the documented properties, in order and typed' {
-        @($result.PSObject.Properties | ForEach-Object { $_.Name }) | Should -Be @('Hosts', 'Scanned', 'Cancelled', 'ElapsedMs', 'ProbeErrors', 'LastError', 'Notes')
+        @($result.PSObject.Properties | ForEach-Object { $_.Name }) | Should -Be @('Hosts', 'Scanned', 'Cancelled', 'ElapsedMs', 'ProbeErrors', 'LastError', 'Notes', 'Unprobed')
+        , $result.Unprobed | Should -BeOfType [long[]]
+        $result.Unprobed.Count | Should -Be 0
         $record = $result.Hosts[0]
         @($record.PSObject.Properties | ForEach-Object { $_.Name }) | Should -Be @('IPAddress', 'Hostname', 'MAC', 'Status', 'ResponseTime', 'OpenPorts', 'DeviceType', 'Shares', 'IPNumber', 'Ports', 'Method')
         $record.Hostname | Should -Be 'pc5'
@@ -639,6 +641,8 @@ Describe 'Failures, Esc and errors' {
         $result.Scanned | Should -Be 254
         $result.ProbeErrors | Should -Be 254
         $result.LastError | Should -Be 'network is unreachable'
+        $result.Unprobed.Count | Should -Be 253 -Because 'this PC was found all the same'
+        $result.Unprobed | Should -Not -Contain (ConvertTo-PSWIPNumber -Address '192.168.1.50')
         Get-WorkerMinimum | Should -Be $minimum
     }
 
@@ -659,6 +663,7 @@ Describe 'Failures, Esc and errors' {
         $result = Invoke-TestScan -Last '192.168.1.4'
         @($result.Hosts | ForEach-Object { '{0} {1}' -f $_.IPAddress, $_.Method }) | Should -Be @('192.168.1.1 ICMP', '192.168.1.3 ARP')
         $result.ProbeErrors | Should -Be 1
+        $result.Unprobed | Should -Be @(ConvertTo-PSWIPNumber -Address '192.168.1.4')
     }
 }
 

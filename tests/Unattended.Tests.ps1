@@ -102,6 +102,25 @@ Describe 'Unattended, start form <Form>' -ForEach @(@{ Form = 1 }, @{ Form = 2 }
         $run.ExitCode | Should -Be 1
         $run.Output.Trim() | Should -BeExactly "-TimeoutMs '7' is not usable: it must be a whole number from 100 to 5000."
     }
+
+    It 'takes $false for a switch' {
+        # pwsh -File hands this over as the name and a real [bool].
+        $run = Invoke-Unattended -Form $Form -Parameters "-NoMenu -Range 127.0.0.1 -ScanProfile Quick -Json:`$false -Csv -OutFolder $folder"
+        Assert-PlainOutput $run
+        $run.ExitCode | Should -Be 0 -Because $run.Output
+        @(Get-ChildItem -LiteralPath $folder | ForEach-Object { $_.Extension }) | Should -Be @('.csv')
+    }
+
+    It 'ends with exit code 1 when the earlier scan has no address in common, and saves the report' {
+        $first = Invoke-Unattended -Form $Form -Parameters "-NoMenu -Range 127.0.0.1-3 -ScanProfile Quick -Json -OutFolder $folder"
+        $first.ExitCode | Should -Be 0 -Because $first.Output
+        $second = Invoke-Unattended -Form $Form -Parameters "-NoMenu -Range 127.0.0.11-13 -ScanProfile Quick -Compare Latest -AlertOnChange -OutFolder $folder"
+        Assert-PlainOutput $second
+        # Without white space: a host may break a long line anywhere.
+        ($second.Output -replace '\s') | Should -Match 'Notcompared:thetwoscanshavenoaddressincommon\(127\.0\.0\.1-127\.0\.0\.3and127\.0\.0\.11-127\.0\.0\.13\)'
+        $second.ExitCode | Should -Be 1
+        @(Get-ChildItem -LiteralPath $folder -Filter 'PowerSweep_*.json').Count | Should -Be 2
+    }
 }
 
 Describe 'Started with Invoke-Expression in a script that has arguments of its own' {
@@ -128,6 +147,69 @@ Describe 'The exit code' {
         $run = Invoke-Shell -Arguments '-ExecutionPolicy', 'Bypass', '-File', $wrapper
         $run.Output | Should -Match 'AFTER=1'
         $run.ExitCode | Should -Be 7
+    }
+
+    It 'does not cut off a pipeline or a loop: <Name>' -ForEach @(
+        @{ Name = 'a pipeline'; Command = "<Run> -Range x 6>&1 | Out-String | ForEach-Object { 'MAILED' }"; Pattern = 'MAILED' }
+        @{ Name = 'a pipeline into a file'; Command = "<Run> -Range x 6>&1 | Sort-Object | Out-File '<Log>'"; Log = "-Range 'x' is not usable" }
+        @{ Name = 'ForEach-Object'; Command = "'aa', 'bb' | ForEach-Object { <Run> -Range `$_ }"; Pattern = "(?s)-Range 'aa'.*-Range 'bb'" }
+        @{ Name = 'ForEach-Object with a block made of text'; Command = "`$b = [scriptblock]::Create('<Quoted> -Range x'); 1, 2 | ForEach-Object `$b"; Pattern = "(?s)-Range 'x'.*-Range 'x'" }
+        @{ Name = 'the ForEach method with a block made of text'; Command = "`$b = [scriptblock]::Create('<Quoted> -Range x'); (1, 2).ForEach(`$b)"; Pattern = "(?s)-Range 'x'.*-Range 'x'" }
+        @{ Name = 'a pipeline in a function'; Command = "function Send { <Run> -Range x 6>&1 | ForEach-Object { 'MAILED' } }; Send"; Pattern = 'MAILED' }
+        @{ Name = 'a pipeline around a script'; Command = "& '<Wrapper>' 6>&1 | ForEach-Object { 'MAILED' }"; Pattern = 'MAILED' }
+    ) {
+        $log = Join-Path $TestDrive 'pipeline.txt'
+        $wrapper = Join-Path $TestDrive 'inner.ps1'
+        Set-Content -LiteralPath $wrapper -Value "$script:Block -NoMenu -Range x"
+        $start = "$script:Block -NoMenu"
+        $text = $Command.Replace('<Run>', $start).Replace('<Quoted>', $start.Replace("'", "''")).Replace('<Log>', $log).Replace('<Wrapper>', $wrapper)
+        $run = Invoke-Shell -Arguments '-ExecutionPolicy', 'Bypass', '-Command', $text
+        $run.Ended | Should -BeTrue
+        if ($_.ContainsKey('Pattern')) { $run.Output | Should -Match $_.Pattern }
+        else { [System.IO.File]::ReadAllText($log) | Should -Match ([regex]::Escape($_.Log)) }
+    }
+
+    It 'comes out of a command that sends the output to a file, and the file is complete' {
+        $log = Join-Path $TestDrive 'log.txt'
+        $run = Invoke-Shell -Arguments '-Command', "$script:Block -NoMenu -Range x *> '$log'"
+        [System.IO.File]::ReadAllText($log) | Should -Match "-Range 'x' is not usable: .*\."
+        $run.ExitCode | Should -Be 1
+    }
+
+    It 'comes out of the README command that ends with "exit $LASTEXITCODE": <Code>' -ForEach @(@{ Code = 0 }, @{ Code = 1 }, @{ Code = 2 }) {
+        $folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $parameters = "-NoMenu -Range 127.0.0.1 -ScanProfile Quick -Compare Latest -AlertOnChange -OutFolder '$folder'"
+        if ($Code -eq 1) { $parameters = '-NoMenu -Range x' }
+        if ($Code -eq 2) {
+            # An earlier report in which this host had another name.
+            [void][System.IO.Directory]::CreateDirectory($folder)
+            Set-Content -LiteralPath (Join-Path $folder 'PowerSweep_20200101_000000.json') -Value '{ "ScanMetadata": { "StartIP": "127.0.0.1", "EndIP": "127.0.0.3" }, "Hosts": [ { "IPAddress": "127.0.0.1", "Hostname": "no-such-name", "ResponseTime": "1 ms" } ] }'
+        }
+        # The line in between shows that PowerSweep itself did not end the process.
+        $run = Invoke-Shell -Arguments '-Command', "$script:Block $parameters; `"CODE=`$LASTEXITCODE`"; exit `$LASTEXITCODE"
+        $run.Output | Should -Match "CODE=$Code"
+        $run.ExitCode | Should -Be $Code -Because $run.Output
+        (Invoke-Shell -Arguments '-Command', "$script:Block $parameters; exit `$LASTEXITCODE").ExitCode | Should -Be $(if ($Code -eq 2) { 0 } else { $Code }) -Because 'the report of the first run is the latest now'
+    }
+
+    It 'comes out of the wrapper script in the README' {
+        $readme = [System.IO.File]::ReadAllText((Join-Path (Split-Path -Parent $PSScriptRoot) 'README.md'))
+        $example = [regex]::Match($readme, '(?s)```powershell\r?\n(& C:\\Tools\\powersweep\.ps1 -NoMenu.*?)```').Groups[1].Value
+        $example | Should -Match 'exit \$\w+\s*$'
+        $wrapper = Join-Path $TestDrive 'readme.ps1'
+        $text = $example.Replace('C:\Tools\powersweep.ps1', "'" + $script:File.Replace("'", "''") + "'").Replace('10.0.0.0/24', 'x').Replace('C:\Scans\Office', "'$TestDrive'")
+        $text | Should -Not -Match 'C:\\'
+        Set-Content -LiteralPath $wrapper -Value $text
+        $run = Invoke-Shell -Arguments '-ExecutionPolicy', 'Bypass', '-File', $wrapper
+        $run.Output | Should -Match "-Range 'x' is not usable"
+        $run.ExitCode | Should -Be 1
+    }
+
+    It 'the README command without a file ends with "exit $LASTEXITCODE"' {
+        $readme = [System.IO.File]::ReadAllText((Join-Path (Split-Path -Parent $PSScriptRoot) 'README.md'))
+        $lines = @([regex]::Matches($readme, '(?m)^powershell .*-Command .*-NoMenu.*$') | ForEach-Object { $_.Value.Trim() })
+        $lines.Count | Should -BeGreaterThan 0
+        foreach ($line in $lines) { $line | Should -Match '; exit \$LASTEXITCODE"$' }
     }
 
     It 'does not close a session that reads commands: <Name>' -ForEach @(@{ Name = 'a prompt'; Options = @() }, @{ Name = '-Command -'; Options = @('-Command', '-') }) {

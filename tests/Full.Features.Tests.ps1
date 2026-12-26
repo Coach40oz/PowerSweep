@@ -26,7 +26,7 @@ BeforeAll {
     function New-TestReport {
         # What Import-PSWScanReport returns and what the app keeps as the last scan.
         param($Hosts = @(), [string]$StartIP = '', [string]$EndIP = '', [bool]$PortScan = $true, [int[]]$PortsScanned = @(), $ShareScan = $true)
-        return [pscustomobject]@{ Hosts = @($Hosts); StartIP = $StartIP; EndIP = $EndIP; PortScan = $PortScan; PortsScanned = [int[]]@($PortsScanned); ShareScan = $ShareScan; Completed = $true }
+        return [pscustomobject]@{ Hosts = @($Hosts); StartIP = $StartIP; EndIP = $EndIP; PortScan = $PortScan; PortsScanned = [int[]]@($PortsScanned); ShareScan = $ShareScan; Completed = $true; Unprobed = [long[]]@() }
     }
 
     function New-TestSettings {
@@ -891,6 +891,18 @@ Describe 'Export' {
         ([System.IO.File]::ReadAllText($file) | ConvertFrom-Json).ScanMetadata.VulnerabilitiesFound | Should -BeExactly 0
         (Import-PSWScanReport -Path $file).ShareScan | Should -BeExactly $true
         (Import-PSWScanReport -Path $script:CleanFile).ShareScan | Should -BeNullOrEmpty -Because 'v4.1 did not write it'
+        @((Import-PSWScanReport -Path $script:CleanFile).Unprobed).Count | Should -Be 0 -Because 'v4.1 did not write it'
+    }
+
+    It 'JSON keeps the addresses that could not be probed: <Count>' -ForEach @(@{ Count = 0 }, @{ Count = 1 }, @{ Count = 3 }) {
+        $numbers = [long[]]@(@(3232235786, 3232235787, 3232235790) | Select-Object -First $Count)
+        $file = Export-PSWJson -Hosts @() -Vulnerabilities @() -Settings (New-TestSettings) -PortsScanned @() -Folder $script:Folder -Unprobed $numbers
+        $raw = [System.IO.File]::ReadAllText($file)
+        $raw | Should -Match '"Unprobed":\s*\['
+        @(($raw | ConvertFrom-Json).ScanMetadata.Unprobed) | Should -Be @(@('192.168.1.10', '192.168.1.11', '192.168.1.14') | Select-Object -First $Count)
+        $saved = Import-PSWScanReport -Path $file
+        , $saved.Unprobed | Should -BeOfType [long[]]
+        $saved.Unprobed | Should -Be $numbers
     }
 
     It 'JSON of 254 hosts stays below 200 KB' {
@@ -925,6 +937,29 @@ Describe 'Export' {
         { Resolve-PSWExportFolder -Path (Join-Path $blocker 'sub') } | Should -Throw '*Cannot use the folder*sub*'
         { Export-PSWCsv -Hosts $script:Hosts -Folder (Join-Path $blocker 'sub') } | Should -Throw '*Cannot use the folder*'
         { Export-PSWJson -Hosts $script:Hosts -Vulnerabilities @() -Settings (New-TestSettings) -PortsScanned @() -Folder 'nodrive:\x' } | Should -Throw '*Cannot use the folder*'
+    }
+}
+
+Describe 'Get-PSWNewestReport' {
+    BeforeEach { $script:Folder = New-TestFolder }
+    AfterEach { Remove-Item -LiteralPath $script:Folder -Recurse -Force -ErrorAction SilentlyContinue }
+
+    It 'takes <Expected> from: <Names>' -ForEach @(
+        @{ Expected = 'PowerSweep_20260102_080000.json'; Names = 'PowerSweep_20260101_090000.json', 'PowerSweep_20260102_080000.json', 'PowerSweep_baseline.json' }
+        @{ Expected = 'PowerSweep_20260101_090000.json'; Names = 'PowerSweep_20260101_090000.json', 'PowerSweep_20260102_080000_old.json', 'PowerSweep_20260102_080000 - Copy.json', 'PowerSweep_99999999.json' }
+        @{ Expected = 'PowerSweep_20260101_090000_2.json'; Names = 'PowerSweep_20260101_090000.json', 'PowerSweep_20260101_090000_2.json' }
+        @{ Expected = 'PowerSweep_20260101_090000_10.json'; Names = 'PowerSweep_20260101_090000.json', 'PowerSweep_20260101_090000_2.json', 'PowerSweep_20260101_090000_10.json', 'PowerSweep_20260101_090000_9.json' }
+        @{ Expected = ''; Names = 'PowerSweep_baseline.json', 'other.json' }
+    ) {
+        foreach ($name in $Names) { Set-Content -LiteralPath (Join-Path $script:Folder $name) -Value '{}' }
+        $found = Get-PSWNewestReport -Folder $script:Folder
+        if ($Expected) { [System.IO.Path]::GetFileName($found) | Should -BeExactly $Expected } else { $found | Should -BeExactly '' }
+    }
+
+    It 'knows the names that an export gives, also when a name is taken' {
+        $files = @(1..11 | ForEach-Object { Export-PSWJson -Hosts @() -Vulnerabilities @() -Settings (New-TestSettings) -PortsScanned @() -Folder $script:Folder })
+        Get-PSWNewestReport -Folder $script:Folder | Should -Be $files[-1]
+        Get-PSWNewestReport -Folder $script:Folder -Except $files[-1] | Should -Be $files[-2]
     }
 }
 
@@ -1125,6 +1160,40 @@ Describe 'Compare' {
         $shrunk.OutsideRangeCount | Should -Be 1
     }
 
+    It 'leaves out an address that the <Side> scan could not probe, and says so' -ForEach @(@{ Side = 'saved' }, @{ Side = 'current' }) {
+        # .1 is in both; .2 and .3 only in the scan that could probe them; .9 could not be probed and nobody ever saw it.
+        $less = New-TestReport -StartIP '10.0.0.1' -EndIP '10.0.0.99' -PortsScanned @(80) -Hosts @(New-TestHost -IP '10.0.0.1')
+        $more = New-TestReport -StartIP '10.0.0.1' -EndIP '10.0.0.99' -PortsScanned @(80) -Hosts @((New-TestHost -IP '10.0.0.1'), (New-TestHost -IP '10.0.0.2'), (New-TestHost -IP '10.0.0.3'))
+        $less.Unprobed = [long[]]@(167772162, 167772169)
+        $scans = @{ Previous = $more; Current = $less }
+        if ($Side -eq 'saved') { $scans = @{ Previous = $less; Current = $more } }
+        $result = Compare-PSWScan @scans
+        $lists = @{ saved = @($result.NewHosts); current = @($result.RemovedHosts) }
+        @($lists[$Side] | ForEach-Object { $_.IPAddress }) | Should -Be @('10.0.0.3')
+        (@($result.NewHosts).Count + @($result.RemovedHosts).Count) | Should -Be 1
+        $result.UnchangedCount | Should -Be 1
+        $result.OutsideRangeCount | Should -Be 0
+        @($result.Notes) | Should -Be @('Not compared: 1 host that one of the scans could not probe.')
+    }
+
+    It 'knows whether two ranges have an address in common: <A> and <B>' -ForEach @(
+        @{ A = '10.0.0.1-10.0.0.3'; B = '10.0.0.11-10.0.0.13'; Expected = $false }
+        @{ A = '10.0.0.11-10.0.0.13'; B = '10.0.0.1-10.0.0.3'; Expected = $false }
+        @{ A = '10.0.0.1-10.0.0.3'; B = '10.0.0.3-10.0.0.9'; Expected = $true }
+        @{ A = '10.0.0.5-10.0.0.5'; B = '10.0.0.1-10.0.0.9'; Expected = $true }
+        @{ A = '-'; B = '10.0.0.1-10.0.0.9'; Expected = $true }          # a report that does not say what it covered
+    ) {
+        $scans = @(foreach ($range in $A, $B) { New-TestReport -StartIP $range.Split('-')[0] -EndIP $range.Split('-')[1] })
+        Test-PSWCommonRange -Previous $scans[0] -Current $scans[1] | Should -BeExactly $Expected
+    }
+
+    It 'compares with a scan that does not know which addresses it could not probe' {
+        $before = New-TestReport -PortsScanned @(80) -Hosts @(New-TestHost -IP '10.0.0.1') | Select-Object -Property * -ExcludeProperty Unprobed
+        $result = Compare-PSWScan -Previous $before -Current (New-TestReport -PortsScanned @(80))
+        @($result.RemovedHosts).Count | Should -Be 1
+        @($result.Notes).Count | Should -Be 0
+    }
+
     It 'warns when the <Side> scan was stopped early' -ForEach @(@{ Side = 'saved' }, @{ Side = 'current' }) {
         $before = New-TestReport -PortsScanned @(80)
         $after = New-TestReport -PortsScanned @(80)
@@ -1316,6 +1385,17 @@ Describe 'ConvertFrom-PSWArgument' {
         $result = ConvertFrom-PSWArgument -Arguments $Value
         $result.Error | Should -BeNullOrEmpty
         $result.Values.Count | Should -Be 0
+    }
+
+    It 'takes a real boolean after a switch as its value, and nothing else' {
+        $result = ConvertFrom-PSWArgument -Arguments '-NoMenu', $true, '-Json', $false, '-Csv', '-AlertOnChange'
+        $result.Error | Should -BeNullOrEmpty
+        $result.Values.NoMenu | Should -BeExactly $true
+        $result.Values.Json | Should -BeExactly $false
+        $result.Values.Csv | Should -BeExactly $true
+        $result.Values.AlertOnChange | Should -BeExactly $true
+        (ConvertFrom-PSWArgument -Arguments '-Json', 'False').Error | Should -BeLike "'False' does not belong to a parameter."
+        (ConvertFrom-PSWArgument -Arguments '-Json', $false, $true).Error | Should -BeLike "'True' does not belong to a parameter."
     }
 
     It 'understands the long dash of a word processor' {

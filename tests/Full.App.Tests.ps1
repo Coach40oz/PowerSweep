@@ -24,6 +24,7 @@ BeforeAll {
         param($Ticket)
         $global:PSWFakeNet.InFlight--
         if (($global:AppTest.ThrowAfterPings -gt 0) -and ($global:PSWFakeNet.PingStarts -gt $global:AppTest.ThrowAfterPings)) { throw 'simulated engine failure' }
+        if (@($global:AppTest['Unreachable']) -contains $Ticket.Address) { $Ticket.ErrorText = 'permission denied'; return $null }
         if ($global:AppTest.NetworkDown) { $Ticket.ErrorText = 'the network is down'; return $null }
         if ($Ticket.Tag.Reply) { return [int]$Ticket.Tag.Rtt }
         return $null
@@ -812,6 +813,24 @@ Describe 'Full app' {
             (Get-PSWScreenText) | Should -Match 'Ports: opened 3389 \(RDP\)'
         }
 
+        It 'does not call a host removed that could not be probed this time, nor new the next time' {
+            $folder = New-ExportFolder
+            Invoke-App -Inputs 'P', $folder, 'J', 'S', 'Q'
+            $file = @(Get-ChildItem -LiteralPath $folder)[0].FullName
+            Disable-PSWVirtualConsole
+            Reset-AppTest
+            $global:AppTest.Unreachable = @('192.168.1.14')
+            Invoke-App -Inputs 'P', $folder, 'J', 'S', 'C', $file, 'Q'
+            Get-LineCount -Pattern '^Compared with the saved scan: 0 new, 0 removed, 0 changed, 5 unchanged$' | Should -Be 1
+            Get-PSWScreenText | Should -Match 'Not compared: 1 host that one of the scans could not probe\.'
+            $second = @(Get-ChildItem -LiteralPath $folder | Sort-Object -Property LastWriteTime | Where-Object { $_.FullName -ne $file })[0].FullName
+            ([System.IO.File]::ReadAllText($second) | ConvertFrom-Json).ScanMetadata.Unprobed | Should -Be @('192.168.1.14')
+            Disable-PSWVirtualConsole
+            Reset-AppTest
+            Invoke-App -Inputs 'S', 'n', 'C', $second, 'Q'
+            Get-LineCount -Pattern '^Compared with the saved scan: 0 new, 0 removed, 0 changed, 5 unchanged$' | Should -Be 1
+        }
+
         It 'offers the newest saved report that is not the scan on the screen, and takes a bare file name' {
             $folder = New-ExportFolder
             Invoke-App -Inputs 'P', $folder, 'J', 'S', 'Q'
@@ -1006,7 +1025,7 @@ Describe 'Full app with parameters' {
         }
 
         It 'scans more than 10000 addresses without asking' {
-            Mock Invoke-PSWDiscovery { [pscustomobject]@{ Hosts = @(); Scanned = [long]65534; Cancelled = $false; ElapsedMs = [long]1; ProbeErrors = [long]0; LastError = ''; Notes = [string[]]@() } }
+            Mock Invoke-PSWDiscovery { [pscustomobject]@{ Hosts = @(); Scanned = [long]65534; Cancelled = $false; ElapsedMs = [long]1; ProbeErrors = [long]0; LastError = ''; Notes = [string[]]@(); Unprobed = [long[]]@() } }
             Invoke-App -Arguments '-NoMenu', '-Range', '10.0.0.0/16'
             Should -Invoke Invoke-PSWDiscovery -Exactly 1
             $global:PSWTest.Prompts.Count | Should -Be 0
@@ -1122,6 +1141,37 @@ Describe 'Full app with parameters' {
             $screen | Should -Match ('Comparing with: .*' + [regex]::Escape($earlier))
             $screen | Should -Match ('0 new, 0 removed, {0} changed' -f [int]$Change)
             $global:AppTest.ExitCodes | Should -Be @($Code)
+        }
+
+        It 'an address that could not be probed is no change' {
+            Invoke-App -Arguments '-NoMenu', '-Json', '-OutFolder', $folder
+            Disable-PSWVirtualConsole
+            Reset-AppTest
+            $global:AppTest.Unreachable = @('192.168.1.14')
+            Invoke-App -Arguments '-NoMenu', '-Compare', 'Latest', '-AlertOnChange', '-OutFolder', $folder
+            $screen = Get-PSWScreenText
+            $screen | Should -Match '0 new, 0 removed, 0 changed, 5 unchanged'
+            $screen | Should -Match 'Not compared: 1 host that one of the scans could not probe\.'
+            $global:AppTest.ExitCodes | Should -Be @(0)
+        }
+
+        It 'a report without a common address: one line, exit code 1, and this scan is saved' {
+            Invoke-App -Arguments '-NoMenu', '-Json', '-OutFolder', $folder
+            Disable-PSWVirtualConsole
+            Reset-AppTest
+            Invoke-App -Hosts @{} -Arguments '-NoMenu', '-Range', '10.0.0.1-6', '-Compare', 'Latest', '-AlertOnChange', '-OutFolder', $folder
+            $screen = Get-PSWScreenText
+            $screen | Should -Match 'Not compared: the two scans have no address in common'
+            $screen | Should -Not -Match 'COMPARISON WITH|Compared with'
+            @(Get-ChildItem -LiteralPath $folder -Filter '*.json').Count | Should -Be 2
+            $global:AppTest.ExitCodes | Should -Be @(1)
+        }
+
+        It 'Latest is never a report that was given another name' {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'data/full-v41-clean-3hosts.json') -Destination (Join-Path $folder 'PowerSweep_baseline.json')
+            Invoke-App -Arguments '-NoMenu', '-Compare', 'Latest', '-OutFolder', $folder
+            Get-PSWScreenText | Should -Match 'Nothing to compare with yet'
+            $global:AppTest.ExitCodes | Should -Be @(0)
         }
 
         It 'takes a file by its name in the output folder' {

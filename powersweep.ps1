@@ -1310,9 +1310,15 @@ function Invoke-PSWDiscovery {
         if (($record.MAC -eq 'Unknown') -and $neighbors.MAC.ContainsKey($record.IPAddress)) { $record.MAC = $neighbors.MAC[$record.IPAddress] }
         $record.DeviceType = Get-PSWDeviceType -IPAddress $record.IPAddress -Hostname $record.Hostname -Ports $record.Ports -Gateway $gateway
     }
+    $probeErrors = [long]$failed.Count
+    # Addresses about which nothing is known, as numbers: there can be thousands. This PC is known, ping or not.
+    foreach ($record in $hosts) { [void]$failed.Remove($record.IPNumber) }
+    $unprobed = New-Object 'long[]' $failed.Count
+    $failed.CopyTo($unprobed)
+    [array]::Sort($unprobed)
     return [pscustomobject]@{
         Hosts = $hosts; Scanned = $scanned; Cancelled = $cancelled; ElapsedMs = [long]$clock.ElapsedMilliseconds
-        ProbeErrors = [long]$failed.Count; LastError = $lastError; Notes = [string[]]$scan.Notes.ToArray()
+        ProbeErrors = $probeErrors; LastError = $lastError; Notes = [string[]]$scan.Notes.ToArray(); Unprobed = $unprobed
     }
 }
 
@@ -2300,8 +2306,9 @@ function Export-PSWCsv {
 function Export-PSWJson {
     # Writes the scan report (hosts, findings, scan parameters) to a JSON file and returns its path.
     # Settings supplies StartIP and EndIP and must be those of the scan being saved. VulnerabilityCheck and ShareScan say
-    # whether that was looked at: without them a reader could take an empty list for an all-clear.
-    param($Hosts, $Vulnerabilities, $Settings, [int[]]$PortsScanned, [string]$Folder, [bool]$Completed = $true, [bool]$VulnerabilityCheck = $true, [bool]$ShareScan = $false)
+    # whether that was looked at: without them a reader could take an empty list for an all-clear. Unprobed: addresses (as
+    # numbers) that could not be pinged, so that a comparison does not take them for removed.
+    param($Hosts, $Vulnerabilities, $Settings, [int[]]$PortsScanned, [string]$Folder, [bool]$Completed = $true, [bool]$VulnerabilityCheck = $true, [bool]$ShareScan = $false, [long[]]$Unprobed = @())
     # Every list is rebuilt as a plain array: one element must stay a list, and Windows PowerShell 5.1 writes an array that
     # went through the pipeline as {"value": [...], "Count": n}.
     $rows = [object[]]@(ConvertTo-PSWExportRow -Hosts $Hosts)
@@ -2325,6 +2332,7 @@ function Export-PSWJson {
             PortsScanned         = $ports
             ShareScan            = $ShareScan
             Completed            = $Completed
+            Unprobed             = [string[]]@(foreach ($number in $Unprobed) { ConvertFrom-PSWIPNumber -Number $number })
         }
         Hosts           = $rows
         Vulnerabilities = $found
@@ -2357,11 +2365,15 @@ function Read-PSWJsonFile {
 }
 
 function Get-PSWNewestReport {
-    # Newest JSON report in the export folder that is not one of Except; '' when there is none. The names sort by time.
+    # Newest JSON report in the export folder that is not one of Except; '' when there is none. Only names that an export
+    # gives count: a renamed report, such as PowerSweep_baseline.json, says nothing about its age.
     param([string]$Folder, [string[]]$Except)
-    try { $files = @(Get-ChildItem -LiteralPath (Resolve-PSWExportFolder -Path $Folder) -Filter 'PowerSweep_*.json' -ErrorAction Stop | Sort-Object -Property Name -Descending) }
+    $pattern = '\APowerSweep_([0-9]{8}_[0-9]{6})(?:_([0-9]+))?\.json\z'
+    try { $files = @(Get-ChildItem -LiteralPath (Resolve-PSWExportFolder -Path $Folder) -Filter 'PowerSweep_*.json' -ErrorAction Stop | Where-Object { $_.Name -match $pattern }) }
     catch { return '' }
-    foreach ($file in $files) { if ($Except -notcontains $file.FullName) { return $file.FullName } }
+    # The time, then the number that a second file of the same second gets.
+    $byAge = { [regex]::Match($_.Name, $pattern, 'IgnoreCase').Groups[1].Value }, { [double]('0' + [regex]::Match($_.Name, $pattern, 'IgnoreCase').Groups[2].Value) }
+    foreach ($file in @($files | Sort-Object -Property $byAge -Descending)) { if ($Except -notcontains $file.FullName) { return $file.FullName } }
     return ''
 }
 
@@ -2415,6 +2427,8 @@ function Import-PSWScanReport {
         PortsScanned = (ConvertTo-PSWPortList -Text (@(Get-PSWMember -InputObject $meta -Name 'PortsScanned') -join ',')).Ports
         ShareScan    = $shareScan
         Completed    = ((Get-PSWMember -InputObject $meta -Name 'Completed') -ne $false)
+        # Missing in reports of v5.0 and before.
+        Unprobed     = [long[]]@(@(foreach ($address in @(Get-PSWMember -InputObject $meta -Name 'Unprobed')) { ConvertTo-PSWIPNumber -Address ([string]$address) }) -ne $null)
     }
 }
 
@@ -2462,6 +2476,13 @@ function Compare-PSWScan {
     foreach ($record in $Previous.Hosts) { $old[$record.IPAddress] = $record }
     $new = @{}
     foreach ($record in $Current.Hosts) { $new[$record.IPAddress] = $record }
+
+    # What one of the scans could not probe may be there or not: such a host is neither new, removed nor changed.
+    $unknown = New-Object 'System.Collections.Generic.HashSet[long]'
+    foreach ($scan in $Previous, $Current) { foreach ($number in @(Get-PSWMember -InputObject $scan -Name 'Unprobed')) { if ($null -ne $number) { [void]$unknown.Add($number) } } }
+    $skipped = @(@($old.Values) + @($new.Values) | Where-Object { $unknown.Contains($_.IPNumber) } | ForEach-Object { $_.IPAddress } | Sort-Object -Unique)
+    foreach ($address in $skipped) { $old.Remove($address); $new.Remove($address) }
+    if ($skipped.Count -gt 0) { [void]$notes.Add(('Not compared: {0} that one of the scans could not probe.' -f (Format-PSWCount -Count $skipped.Count -Noun 'host'))) }
 
     # A host that the other scan could not have seen is neither new nor removed.
     $outside = 0
@@ -2516,6 +2537,14 @@ function Compare-PSWScan {
         OutsideRangeCount = $outside
         Notes             = [string[]]$notes.ToArray()
     }
+}
+
+function Test-PSWCommonRange {
+    # False when the ranges of two scans have no address in common. A report that does not say its range may have one. PURE.
+    param($Previous, $Current)
+    $numbers = @(@(foreach ($address in $Previous.StartIP, $Previous.EndIP, $Current.StartIP, $Current.EndIP) { ConvertTo-PSWIPNumber -Address $address }) -ne $null)
+    if ($numbers.Count -lt 4) { return $true }
+    return (($numbers[0] -le $numbers[3]) -and ($numbers[2] -le $numbers[1]))
 }
 
 function Show-PSWComparison {
@@ -3004,6 +3033,7 @@ function Invoke-PSWScan {
         Hosts = $result.Hosts; StartIP = $range.StartIP; EndIP = $range.EndIP; PortScan = ($ports.Count -gt 0); PortsScanned = $ports
         Completed = (-not $result.Cancelled); Vulnerabilities = $findings; Report = $report; Files = @()
         VulnerabilityCheck = (-not $notAssessed); ShareScan = ($settings.DiscoverShares -and (-not $result.Cancelled) -and (Test-PSWWindows))
+        Unprobed = $result.Unprobed
     }
 
     $formats = @()
@@ -3025,7 +3055,7 @@ function Save-PSWLastScan {
             foreach ($format in $Formats) {
                 if ($saved -contains $format) { continue }
                 if ($format -eq 'CSV') { $path = Export-PSWCsv -Hosts $scan.Hosts -Folder $folder }
-                else { $path = Export-PSWJson -Hosts $scan.Hosts -Vulnerabilities $scan.Vulnerabilities -Settings $scan -PortsScanned $scan.PortsScanned -Folder $folder -Completed $scan.Completed -VulnerabilityCheck $scan.VulnerabilityCheck -ShareScan $scan.ShareScan }
+                else { $path = Export-PSWJson -Hosts $scan.Hosts -Vulnerabilities $scan.Vulnerabilities -Settings $scan -PortsScanned $scan.PortsScanned -Folder $folder -Completed $scan.Completed -VulnerabilityCheck $scan.VulnerabilityCheck -ShareScan $scan.ShareScan -Unprobed $scan.Unprobed }
                 $saved += $format
                 $scan.Files += $path
                 Write-PSWSegment -Text "Saved: $path" -Color 'Green'            # in one piece, so it can be copied
@@ -3131,7 +3161,12 @@ function ConvertFrom-PSWArgument {
         $name = $name[0]
         if ($result.Values.ContainsKey($name)) { $result.Error = "-$name was given twice."; return $result }
         $isSwitch = ($switches -contains $name)
-        if ($isSwitch -and (-not $hasColon)) { $result.Values[$name] = $true; continue }
+        if ($isSwitch -and (-not $hasColon)) {
+            $result.Values[$name] = $true
+            # "pwsh -File powersweep.ps1 -Json:$false" arrives as the name and a real boolean.
+            if ((($i + 1) -lt $list.Count) -and ($list[$i + 1] -is [bool])) { $i++; $result.Values[$name] = $list[$i] }
+            continue
+        }
         if (-not $value) {
             # A number may be negative; anything else with a dash in front is the next parameter.
             if ((($i + 1) -ge $list.Count) -or ("$($list[$i + 1])" -match $pattern)) { $result.Error = "-$name needs a value."; return $result }
@@ -3231,6 +3266,11 @@ function Invoke-PSWUnattended {
         try { $saved = Import-PSWScanReport -Path $file }
         catch { Write-PSWSegment -Text ('Not compared: ' + $_.Exception.Message) -Color 'Red'; return 1 }
     }
+    if (-not (Test-PSWCommonRange -Previous $saved -Current $State.LastScan)) {
+        # 0 would say that nothing changed, and nobody looked.
+        Write-PSWSegment -Text ('Not compared: the two scans have no address in common ({0}-{1} and {2}-{3}).' -f $saved.StartIP, $saved.EndIP, $State.LastScan.StartIP, $State.LastScan.EndIP) -Color 'Red'
+        return 1
+    }
     $comparison = Compare-PSWScan -Previous $saved -Current $State.LastScan
     Show-PSWComparison -Comparison $comparison
     $changes = @($comparison.NewHosts).Count + @($comparison.RemovedHosts).Count + @($comparison.ChangedHosts).Count
@@ -3258,7 +3298,9 @@ function Test-PSWOneCommandProcess {
 }
 
 function Test-PSWLastStatement {
-    # True when no caller has anything left to do after this script. Get-PSCallStack knows the statement each caller is in.
+    # True when no caller has anything left to do after this script. Get-PSCallStack knows the statement each caller is in:
+    # it must be one plain command, with nothing but comments after it. In a pipeline or a loop the other commands still
+    # have work to do, and anything else is not worth the risk.
     $frames = @(Get-PSCallStack)
     $first = -1
     # Start-PowerSweep, then the "& { }" block around it, then the script itself and whoever called it.
@@ -3269,6 +3311,14 @@ function Test-PSWLastStatement {
         if ($null -eq $position) { continue }                # not PowerShell code
         $rest = $position.StartScriptPosition.GetFullScript().Substring($position.EndOffset)
         if (($rest -replace '#[^\n]*') -match '[^\s;]') { return $false }              # comments: a signature may follow
+        if (-not $position.Text) { continue }
+        $tokens = $null
+        $errors = $null
+        $code = [System.Management.Automation.Language.Parser]::ParseInput($position.Text, [ref]$tokens, [ref]$errors)
+        $statements = @($code.EndBlock.Statements)
+        if (($statements.Count -ne 1) -or ($statements[0] -isnot [System.Management.Automation.Language.PipelineAst])) { return $false }
+        $commands = @($statements[0].PipelineElements)
+        if (($commands.Count -ne 1) -or ($commands[0] -isnot [System.Management.Automation.Language.CommandAst])) { return $false }
     }
     return $true
 }
