@@ -1,0 +1,331 @@
+# Which organisations of the IEEE registry get a vendor name in PowerSweep. Read by Update-VendorTable.ps1.
+#
+#   Name = organisation; organisation; ...
+#
+# Name          what the script shows: at most 14 characters, plain ASCII, no | or =
+# organisation  as the registry writes it. Case, punctuation and extra blanks do not count: "HP Inc." is "hp inc".
+#               A * at the end stands for any further words. Without it the whole name must match, so that
+#               HP Tuners (car electronics) does not become HP.
+# Left out on purpose: Huawei and ZTE (about 2,600 prefixes, mostly phones and gear of network operators) and most other
+# phone makers, because phones use private addresses on Wi-Fi; and the entries "Private" and "IEEE Registration
+# Authority", which stand for many companies.
+# An organisation that fits two names stops the generator. Lines that start with # are comments.
+
+# --- PCs, laptops, servers and their boards
+Acer = Acer Inc; Acer Incorporated; Acer Computer*; Acer Technologies*; Acer Netxus*; Acer Peripherals*
+Advantech = Advantech*
+Apple = Apple, Inc.
+ASRock = ASRock*
+ASUS = ASUSTek*; Asus Network*
+Clevo = Clevo*
+Compal = Compal Information*; Compal Electronics*; Compal Communications*; Compal Broadband*
+Dell = Dell; Dell Inc.; Dell EMC; Dell Technologies; EMC Corporation; Force10*; EqualLogic*; Wyse Technology*
+ECS = Elitegroup*
+Foxconn = Hon Hai*; Foxconn*; Cloud Network Technology*; Chongqing Fugui*
+Framework = Framework Computer*
+Fujitsu = Fujitsu Limited; Fujitsu Technology Solutions*; Fujitsu Siemens*
+Gigabyte = Giga-Byte*
+HP = HP Inc.; Hewlett Packard; ProCurve Networking by HP; Colubris Networks
+HPE = Hewlett Packard Enterprise; 3PAR*; Nimble Storage
+IBM = IBM; IBM Corp; IBM Corporation; IBM Japan*; International Business Machines
+Intel = Intel Corporate; Intel Corporation; Intel Wireless*
+Inventec = Inventec*
+Lenovo = Lenovo*; LenovoEMC*; LCFC*; Notebook Development Lab*
+Microsoft = Microsoft; Microsoft Corp; Microsoft Corporation; Microsoft XCG; Microsoft Mobile*
+MSI = Micro-Star*; MSI; MSI Technology*
+NEC = NEC Corporation; NEC Platforms*; NEC Personal*; NEC America*; NEC Magnus*; NECMagnusCommunications
+NVIDIA = NVIDIA*; Mellanox*
+Oracle = Oracle; Oracle Corporation
+Pegatron = Pegatron*
+Quanta = Quanta Computer*
+Raspberry Pi = Raspberry Pi*
+Razer = Razer Inc
+Shuttle = Shuttle Inc*
+Supermicro = Super Micro Computer*
+Toshiba = Toshiba; Toshiba Corp; Toshiba Corporation; Toshiba Client*; Toshiba Global Commerce*; Toshiba TEC*; Dynabook*
+USI = Universal Global Scientific*
+Wistron = Wistron*
+
+# --- virtual machines
+Nutanix = Nutanix
+Parallels = Parallels, Inc.
+PCS/VirtualBox = PCS Systemtechnik*
+Proxmox = Proxmox*
+VMware = VMware*
+Xen/Citrix = Xensource*; Citrix Systems*
+
+# --- chips and wireless modules found inside other makers' devices
+AltoBeam = AltoBeam*
+AMPAK = AMPAK Technology*
+AzureWave = AzureWave*
+Bilian = Shenzhen Bilian*
+Bouffalo Lab = Bouffalo Lab*; Hong Kong Bouffalo*
+Broadcom = Broadcom*; Emulex*
+Espressif = Espressif*
+Fn-Link = FN-LINK Technology*; Hunan FN-LINK*
+Gaoshengda = Hui Zhou Gaoshengda*
+Gemtek = Gemtek*
+Liteon = Liteon*; Lite-On*
+Marvell = Marvell*; QLogic*
+MediaTek = MediaTek*
+Microchip = Microchip Technology*; Microchip Technologies*
+Murata = Murata Manufacturing*
+Nordic Semi = Nordic Semiconductor*
+NXP = NXP*
+Qualcomm = Qualcomm*; Atheros*
+Realtek = Realtek*
+Silicon Labs = Silicon Laboratories
+STMicro = STMicroelectronics*; STMicrolectronics*
+Telit = Telit Communication*; Telit Wireless*
+TI = Texas Instruments
+u-blox = u-blox*
+
+# --- switches, routers, firewalls, Wi-Fi
+3Com = 3Com*
+Accton = Accton*
+Adtran = Adtran Inc
+ALE/Alcatel = Alcatel-Lucent Enterprise
+Allied Telesis = Allied Telesis*; Allied-telesisK.K.
+Arista = Arista Networks*
+Barracuda = Barracuda Networks*
+Brocade = Brocade*
+Buffalo = BUFFALO.INC
+Cambium = Cambium Networks*
+Check Point = Check Point Software*
+Cisco = Cisco Systems*; Cisco SPVTG
+Cisco Meraki = Cisco Meraki
+Cradlepoint = CradlePoint*
+D-Link = D-Link*
+DrayTek = DrayTek*
+Edgecore = Edgecore*
+Edimax = Edimax*
+eero = eero inc.
+EnGenius = EnGenius*; Senao*
+Extreme = Extreme Networks*; Enterasys
+F5 = F5 Inc.
+Fortinet = Fortinet*
+FRITZ!/AVM = AVM Audiovisuelles*; AVM GmbH; FRITZ! Technology*
+H3C = New H3C*; Hangzhou H3C*
+Juniper = Juniper Networks
+Linksys = Cisco-Linksys*; The Linksys Group*; Linksys USA*
+Luxul = Luxul*
+MikroTik = Routerboard.com
+Mist = Mist Systems*
+Netgear = NETGEAR; Infrant*
+Nortel = Nortel*
+Open Mesh = Open Mesh*
+Pakedge = Pakedge*
+Palo Alto = Palo Alto Networks
+Peplink = Peplink*; Pepwave*
+Riverbed = Riverbed*
+Ruckus = Ruckus*
+Sierra Wirel. = Sierra Wireless*
+SnapAV = SnapAV
+SonicWall = SonicWall
+Sophos = Sophos*
+Stormshield = Stormshield
+Teltonika = Teltonika; Teltonika Networks*; UAB Teltonika*
+Tenda = Tenda Technology*; Shen Zhen Tenda*
+TP-Link = TP-Link*
+Ubiquiti = Ubiquiti*
+VeloCloud = VeloCloud*
+WatchGuard = WatchGuard Technologies*
+Zyxel = Zyxel*
+
+# --- boxes from the internet provider
+2Wire = 2Wire*
+Actiontec = Actiontec*
+Arcadyan = Arcadyan*
+Arris = Arris
+Askey = Askey*
+Calix = Calix*
+CommScope = CommScope*
+Comtrend = Comtrend*
+Dish = Dish Technologies*
+Hitron = Hitron*
+Humax = Humax*
+Inseego = Inseego*
+Nokia = Nokia; Nokia Corporation; Nokia Danmark*; Nokia Solutions*; Nokia Shanghai*
+Sagemcom = Sagemcom*
+Sercomm = Sercomm*
+Technicolor = Technicolor*; Vantiva*; Thomson Inc; Thomson Telecom*
+Ubee = Ubee*; UbeeAirWalk*
+WNC = WNC Corporation
+
+# --- printers, scanners, tills and card terminals
+Bixolon = Bixolon*
+Brother = Brother Industries*
+Canon = Canon Inc
+Clover = Clover Network*
+Datalogic = Datalogic*
+Elo Touch = Elo touch solutions
+Epson = Seiko Epson*
+Ingenico = Ingenico*
+Intermec = Intermec*
+Konica Minolta = Konica Minolta*
+Kyocera = Kyocera Corporation; Kyocera Document*; Kyocera Display*
+Lexmark = Lexmark*
+NCR = NCR Corporation
+OKI = Oki Electric*
+Pantum = Zhuhai Pantum*
+PAX = PAX Computer*
+Printronix = Printronix*
+Ricoh = Ricoh*
+RISO = Riso Kagaku*
+SATO = SATO Corporation
+Sharp = Sharp Corporation
+Star Micronics = Star Micronics*
+Toast = Toast, Inc.
+Verifone = Verifone*
+Xerox = Xerox Corporation
+Zebra = Zebra Technologies*
+
+# --- cameras, doors, alarms
+Aiphone = Aiphone*
+Akuvox = Akuvox*
+Amcrest = Amcrest*
+Arecont = Arecont*
+Arlo = Arlo Technology*
+Avigilon = Avigilon*
+Axis = Axis Communications*
+Blink = Blink by Amazon
+Bosch Security = Bosch Security*; Bosch Access*
+Brivo = Brivo*
+Dahua = Zhejiang Dahua*
+Ezviz = Hangzhou Ezviz*
+FLIR = FLIR Systems*
+GeoVision = GeoVision*
+Hanwha = Hanwha Vision*; Samsung Techwin*
+HID = HID Corporation
+Hikvision = Hangzhou Hikvision*; Prama Hikvision*
+i-PRO = i-PRO Co*
+Lorex = Lorex*
+Milesight = Xiamen Milesight*
+Mobotix = Mobotix*
+Night Owl = Night Owl*
+Paxton = Paxton Access*
+Reolink = Reolink*
+Ring = Ring LLC
+Swann = Swann*
+Uniview = Zhejiang Uniview*
+Verkada = Verkada*
+Vivotek = Vivotek*
+Wyze = Wyze*
+
+# --- telephones, conference rooms, headsets
+2N = 2N Telekomunikace*
+Algo = Algo Communication*
+AudioCodes = Audiocodes*; Audio Codes*
+Avaya = Avaya*
+ClearOne = ClearOne*
+CyberData = CyberData*
+Fanvil = Fanvil*
+Gigaset = Gigaset*
+Grandstream = Grandstream*
+Jabra = GN Netcom*; GN Audio*
+Logitech = Logitech*
+Mitel = Mitel*; Aastra*; ShoreTel*; Inter-Tel*
+Neat = Neatframe*
+Obihai = Obihai*
+Ooma = Ooma*
+Panasonic = Panasonic Corporation*; Panasonic Communications*; Panasonic Connect*; Panasonic Entertainment*
+Poly = Polycom; Poly; Plantronics*
+Sangoma = Sangoma*; Digium
+Snom = snom*
+Spectralink = Spectralink*
+VTech = VTech Communications*; VTech Telecommunications*
+Yealink = Yealink*
+
+# --- storage
+Drobo = Data Robotics*
+Iomega = Iomega*
+NetApp = NetApp*
+QNAP = QNAP*
+Quantum = Quantum Corp; Quantum Corporation
+Seagate = Seagate*
+Synology = Synology*
+Thecus = Thecus*
+Ugreen = Ugreen*
+WD = Western Digital*
+
+# --- TVs, players, consoles, projectors, room control
+Amazon = Amazon*
+Barco = Barco NV; Barco Projection*; Barco Control*
+Bose = Bose Corporation
+BrightSign = BrightSign*
+Christie = Christie Digital*
+Crestron = Crestron*
+Control4 = Control4
+Denon/Marantz = D&M Holdings*; Sound United*
+Extron = Extron*
+Google = Google*; Nest Labs*
+Harman = Harman Consumer*; Harman Multimedia*; Harman Music*; Harman Specialty*
+Hisense = Hisense*; Qingdao Hisense*
+Kramer = Kramer Electronics*
+LG = LG Electronics*; LG Electornics; LG Innotek
+Meta = Meta Platforms*; Facebook*; Oculus VR*
+Nintendo = Nintendo*
+Philips/TPV = TP Vision*; TPVision*; TPV*
+Roku = Roku*
+Samsung = Samsung Electronics*; Samsung Electro-Mechanics*
+Sonos = Sonos, Inc.
+Sony = Sony Corporation; Sony Interactive*; Sony Computer*; Sony Home*; Sony Imaging*; Sony Video*; Sony Visual*
+TCL = TCL King*; TCL Moka*; TCL Technoly*; Shenzhen TCL*
+ViewSonic = ViewSonic*
+Vizio = Vizio*
+Yamaha = Yamaha Corporation
+
+# --- phones and wearables
+Fitbit = Fitbit*
+Garmin = Garmin International
+HTC = HTC Corporation
+Motorola = Motorola Mobility*; Motorola (Wuhan)*
+Motorola Sol. = Motorola Solutions*
+OnePlus = OnePlus*
+Xiaomi = Xiaomi*; Beijing Xiaomi*
+
+# --- smart home, heating, energy, building and machine control
+Anker/eufy = Fantasia Trading*
+August = August Home*
+Belkin = Belkin*
+Carrier = Carrier Corporation; Carrier Fire*
+Chamberlain = The Chamberlain Group*; Chamberlain Access*
+Daikin = Daikin*
+Dyson = Dyson*
+ecobee = ecobee*
+Enphase = Enphase*
+Honeywell = Honeywell; Honeywell International*; Honeywell Connected*; Honeywell Security*; Honeywell Environmental*
+iRobot = iRobot*
+Johnson Ctrls = Johnson Controls*; Sensormatic*
+Leviton = Leviton*
+Lutron = Lutron*
+Midea = GD Midea*; Midea Group*
+Mitsubishi El. = Mitsubishi Electric*
+Philips Hue = Philips Lighting*; Signify*
+Resideo = Resideo
+Rockwell = Rockwell Automation
+Roborock = Beijing Roborock*
+Sense = Sense Labs*
+Shelly = Shelly*
+Siemens = Siemens AG*; Siemens Building*; Siemens Industrial*; Siemens Energy*
+SMA Solar = SMA Solar*
+SolarEdge = SolarEdge*
+Tesla = Tesla, Inc.
+Tuya = Tuya*
+Withings = Withings*
+
+# --- UPS, power strips, console servers, KVM
+APC = American Power Conversion*; APC by Schneider*
+Aten = ATEN International*
+Avocent/Vertiv = Emerson Network Power*; Liebert*; Cyclades*
+CyberPower = CyberPower*
+Delta = Delta Electronics*
+Digi = DigiBoard
+Eaton = Eaton*; Tripp Lite
+Lantronix = Lantronix*
+Moxa = Moxa*
+NetBotz = NetBotz*
+Opengear = OpenGear*
+Raritan = Raritan*
+Schneider = Schneider Electric*
+Server Tech = Server Technology*

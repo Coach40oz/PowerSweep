@@ -66,7 +66,8 @@ Both scripts were rebuilt around one shared scan engine.
 
 - **Network Discovery**: Finds the active hosts on your local network or on any IPv4 range you enter
 - **Port Scanning**: Detects open ports and maps them to common services (custom or default)
-- **Device Types**: An educated guess from host name and open ports
+- **Device Types**: An educated guess from host name and open ports, or from the vendor when these say nothing
+- **Vendor Names**: The maker of each network card, from its MAC address, without any lookup on the internet
 - **Share Discovery**: Discovers open network shares on Windows devices
 - **Vulnerability Check**: Points out risky services and shares, with a recommendation for each
 - **Parallel Scanning**: Probes many addresses at once without starting threads or processes for each
@@ -262,6 +263,13 @@ PowerSweep judges by:
 - Host name: words and typical patterns in the name (not in the domain) that say what the device is
 - Port patterns: typical combinations, such as Kerberos and LDAP on a domain controller
 - Default gateway: always shown as Router/Gateway
+- Vendor: only when all of this says nothing, and only for makers of one kind of device, such as Brother (printer) or Yealink (phone)
+
+### Vendor
+
+The hosts table shows who made the network card in windows of about 100 columns or more; CSV and JSON files always have the column `Vendor`. The names come from a table of about 290 vendors that are common in small networks, so some devices have none.
+
+`Private MAC` means that software made the address up. Phones and laptops do this on Wi-Fi, and so do some virtual machines. No vendor can be told from such an address, and it may be another one next time.
 
 ### Vulnerability Check
 
@@ -395,6 +403,14 @@ Install-Module Pester -RequiredVersion 5.7.1 -Force -SkipPublisherCheck -Scope C
 Install-Module PSScriptAnalyzer -Scope CurrentUser
 Invoke-Pester ./tests
 ```
+
+### Updating the vendor table
+
+The vendor names in `powersweep.ps1` are written by a script. It downloads the list of the IEEE (about 4 MB) and rewrites the table; `-RegistryFile <path>` uses a list you already have:
+```powershell
+./tools/Update-VendorTable.ps1
+```
+Which companies are included, and under which name, is in `tools/vendor-names.txt`.
 
 ## License
 
