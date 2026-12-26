@@ -137,7 +137,7 @@ Describe 'Layout at width <Width>' -ForEach $script:Widths {
         Show-PSWHeader -Text 'PowerSweep v5.0'
         Show-PSWHeader -Text $long
         Write-PSWStatus -Text $long
-        [void](Read-PSWLine -Prompt ('Ports, e.g. 22,80,443 or 8000-8010 (Enter = keep, D = default 29)'))
+        [void](Read-PSWLine -Prompt ('Ports, e.g. 22,80,443 or 8000-8010 (Enter = keep, D = default 34)'))
         Write-PSWProgress -Activity 'Finding hosts' -Done 5 -Total 254 -Detail $long
         foreach ($line in @(Get-PSWScreenLines)) { ($line -replace ' <<EOF>>$').Length | Should -BeLessOrEqual $layout }
     }
@@ -162,7 +162,7 @@ Describe 'Menu' {
     BeforeAll {
         # Two groups: one panel, then two side by side with a different number of items.
         $groups = @(
-            @(@{ Title = 'SCAN'; Items = 'S|Start scan|254 addresses', '4|Ports to scan|29 default ports' }),
+            @(@{ Title = 'SCAN'; Items = 'S|Start scan|254 addresses', '4|Ports to scan|34 default ports' }),
             @(@{ Title = 'ALSO LOOK FOR'; Items = 'T|Open ports|ON', 'H|Shared folders|off' }, @{ Title = 'SAVE EVERY SCAN'; Items = 'E|As CSV|off', 'J|As JSON|ON', 'P|To folder|Desktop' })
         )
         $rowOf = { param($Text) @(Get-PSWScreenLines | Where-Object { $_.Contains($Text) }) }
@@ -174,7 +174,7 @@ Describe 'Menu' {
         Write-PSWMenu -Groups $groups
         @(Get-PSWScreenLines).Count | Should -Be 8
         @(& $rowOf 'SCAN ')[0] | Should -Match "^$($glyph.TL).* SCAN .*$($glyph.TR)$"
-        @(& $rowOf '29 default')[0] | Should -Match '^.  4  Ports to scan      29 default ports +.$'
+        @(& $rowOf '34 default')[0] | Should -Match '^.  4  Ports to scan      34 default ports +.$'
         @(& $rowOf 'ALSO LOOK')[0] | Should -Match "^$($glyph.LT).* ALSO LOOK FOR .*$($glyph.TT).* SAVE EVERY SCAN .*$($glyph.RT)$"
         @(& $rowOf 'Shared folders')[0] | Should -Match 'H  Shared folders +off .*J  As JSON +ON '
         @(& $rowOf 'To folder')[0] | Should -Match "^$($glyph.V) +$($glyph.V)  P  To folder +Desktop"

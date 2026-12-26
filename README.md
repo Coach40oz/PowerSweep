@@ -1,18 +1,29 @@
-# PowerSweep 5.0
+# PowerSweep 5.1
 
 PowerSweep finds the devices on an IPv4 network from a PowerShell window: names, MAC addresses, device types, open ports, shared folders and risky services. It exports CSV and JSON and shows what changed since an earlier scan.
 
 There are two scripts, and each works on its own:
 
-| | PowerSweep 5.0 | PowerSweep Lite 2.0 |
+| | PowerSweep 5.1 | PowerSweep Lite 2.1 |
 |---|---|---|
 | Finds devices, names, MAC addresses, device types | Yes | Yes |
 | Open ports, shared folders, vulnerabilities | Yes | No |
 | Export, filter, compare, saved settings | Yes | No |
+| Unattended runs for RMM tools and scheduled tasks | Yes | No |
 
 ```powershell
 irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1 | iex
 ```
+
+## 🔆 What's New in Version 5.1 (and Lite 2.1)
+
+- **Runs unattended**: `-NoMenu` with parameters, for RMM tools and scheduled tasks. No prompts, plain output and an exit code. See [Unattended use](#unattended-use-rmm-or-scheduled-task)
+- **Watches for changes**: `-Compare Latest -AlertOnChange` compares with the previous report and returns exit code 2 when something changed
+- **Start with your own settings**: the same parameters without `-NoMenu` preset the menu
+- **Vendor names**: the hosts table shows who made each network card, in windows of about 100 columns or more. CSV and JSON files have a new last column, `Vendor`; older reports still load and compare
+- **Fewer unknown devices**: printers, cameras, phones, NAS and network gear are recognised by their maker when name and ports say nothing. Addresses that phones make up for Wi-Fi are marked `Private MAC`
+- **A default scan does all 15 risk checks**: the Oracle, PostgreSQL, WinRM, Redis and MongoDB ports are now in the default list (34 ports)
+- **Short scans say "a few seconds"** in the menu, not "about 5 seconds" (also in Lite)
 
 ## 🔆 What's New in Version 5.0 (and Lite 2.0)
 
@@ -66,7 +77,8 @@ Both scripts were rebuilt around one shared scan engine.
 
 - **Network Discovery**: Finds the active hosts on your local network or on any IPv4 range you enter
 - **Port Scanning**: Detects open ports and maps them to common services (custom or default)
-- **Device Types**: An educated guess from host name and open ports
+- **Device Types**: An educated guess from host name and open ports, or from the vendor when these say nothing
+- **Vendor Names**: The maker of each network card, from its MAC address, without any lookup on the internet
 - **Share Discovery**: Discovers open network shares on Windows devices
 - **Vulnerability Check**: Points out risky services and shares, with a recommendation for each
 - **Parallel Scanning**: Probes many addresses at once without starting threads or processes for each
@@ -97,6 +109,14 @@ irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1 |
 ```powershell
 irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/PowerSweeplite.ps1 | iex
 ```
+
+#### A fixed version
+
+`main` always holds the newest version. To keep running one version, for example on client machines or in an RMM job, put a release tag in place of `main`:
+```powershell
+irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/v5.1.0/powersweep.ps1 | iex
+```
+The tags are listed under [Releases](https://github.com/Coach40oz/PowerSweep/releases).
 
 On an old Windows PowerShell 5.1 system where the download fails with a connection error, run this first:
 ```powershell
@@ -175,6 +195,57 @@ With both off, PowerSweep asks after each scan whether to save a CSV file.
 | A | Help and about |
 | Q | Quit |
 
+### Unattended use (RMM or scheduled task)
+
+With `-NoMenu` the full version runs one scan and ends. It never asks anything and never waits for a key. The report goes to the output as plain lines, and the exit code says how it went. (PowerSweep Lite has a menu only.)
+
+| Parameter | Meaning |
+|-----------|---------|
+| `-NoMenu` | Run one scan and end |
+| `-Range <text>` | What to scan: `192.168.1.0/24`, `192.168.1.10-192.168.1.50`, `192.168.1.10-50` or a single address. Default: the local network |
+| `-ScanProfile Quick\|Full\|Security` | A built-in profile. Without it: 300 ms, 128 probes, default ports, shares and vulnerabilities |
+| `-Ports <text>` | `22,80,443`, `8000-8010` or `default`. Also turns the port scan on |
+| `-TimeoutMs <n>` | Timeout, 100 to 5000 |
+| `-Probes <n>` | Parallel probes, 1 to 512 |
+| `-OutFolder <path>` | Folder for the files, created when missing. Default: Desktop; give one when no user is signed in |
+| `-Csv`, `-Json` | Save the scan in that format |
+| `-Compare <path or Latest>` | Compare with that JSON report. `Latest` is the newest report in the output folder from before this run; only files that still have the name PowerSweep gave them count (`PowerSweep_<date>_<time>.json`). Turns `-Json` on, so that the next run has something to compare with. No earlier report is not an error |
+| `-AlertOnChange` | With `-Compare`: exit code 2 when hosts are new, removed or changed. Another MAC address alone does not count |
+
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | The scan ran to the end |
+| 1 | It could not run, save or compare: a wrong parameter value, no usable network, a folder that is not writable, an earlier report with no address in common. The output says why |
+| 2 | Only with `-AlertOnChange`: something changed |
+
+From a file:
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File C:\Tools\powersweep.ps1 -NoMenu -Range 10.0.0.0/24 -Compare Latest -AlertOnChange -OutFolder C:\Scans\Office
+```
+
+Without saving a file:
+```powershell
+powershell -NoProfile -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Coach40oz/PowerSweep/main/powersweep.ps1))) -NoMenu -Range 10.0.0.0/24 -Json -OutFolder C:\Scans\Office; exit $LASTEXITCODE"
+```
+This is the line for a scheduled task, an RMM tool or `cmd`. To try it at a PowerShell prompt, put single quotes around the command instead; in double quotes the prompt would fill in its own `$LASTEXITCODE`.
+
+From a script of your own:
+```powershell
+& C:\Tools\powersweep.ps1 -NoMenu -Range 10.0.0.0/24 -Compare Latest -AlertOnChange -OutFolder C:\Scans\Office
+$code = $LASTEXITCODE
+# Send a mail, write a log ...
+exit $code
+```
+
+- **Pin the version** in a job that runs by itself: use a release tag such as `v5.1.0` in place of `main` in the address, so that the job runs the same script until you change it.
+- **Use one output folder per network**, so that `Latest` is always a scan of the same network.
+- **Share discovery signs in to other hosts with the account that runs the script.** Under an RMM that is often SYSTEM, which signs in as the computer account. To scan without it, use `-ScanProfile Quick` (add `-Ports default` for the ports).
+- **More than 10,000 addresses** are scanned without asking.
+- **The process ends with the exit code by itself only when PowerSweep is the whole command**, as in the first example. Inside a script, a block, a function, `try` or a pipeline, the code is in `$LASTEXITCODE`, and [PowerShell ends with 0 or 1](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_powershell_exe?view=powershell-5.1#parameters) unless your last line is `exit $LASTEXITCODE`.
+- **An address that could not be probed** (the ping could not even be sent) is noted in the report, and a comparison leaves it out: it counts neither as new nor as removed.
+- **Ports are compared only when both scans checked ports.** With a scan that did not, for example one with `-ScanProfile Quick`, the output says that open ports are not compared.
+- **Without `-NoMenu`** the parameters preset the menu, and the menu opens as always.
+
 ### Scan Profiles
 
 PowerSweep includes three built-in scan profiles:
@@ -182,7 +253,7 @@ PowerSweep includes three built-in scan profiles:
 | Profile | Timeout | Parallel probes | Ports | Shares | Vulns | Use Case |
 |---------|---------|-----------------|-------|--------|-------|----------|
 | **Quick** | 200ms | 256 | No | No | No | Fast ping sweep to see what's online |
-| **Full** | 500ms | 128 | Yes (29) | Yes | Yes | Comprehensive network assessment |
+| **Full** | 500ms | 128 | Yes (34) | Yes | Yes | Comprehensive network assessment |
 | **Security** | 1000ms | 64 | Yes (35) | Yes | Yes | Security audit with extended port list |
 
 ### Export Formats
@@ -210,7 +281,7 @@ Track network changes over time:
 3. Press `C`. Enter takes the newest report in the export folder; you can also type a file name or a path
 4. See new hosts, removed hosts, and changes in ports, name, MAC address and shares
 
-Only what both scans covered is compared: the same addresses, the same ports, and shares if both looked for them. PowerSweep says so when something is left out.
+Only what both scans covered is compared: the same addresses, the same ports, and shares if both looked for them. An address that one of the scans could not probe is left out, too, instead of being called new or removed. PowerSweep says so when something is left out.
 
 ### Saving & Loading Configuration
 
@@ -262,6 +333,13 @@ PowerSweep judges by:
 - Host name: words and typical patterns in the name (not in the domain) that say what the device is
 - Port patterns: typical combinations, such as Kerberos and LDAP on a domain controller
 - Default gateway: always shown as Router/Gateway
+- Vendor: only when all of this says nothing, and only for makers of mostly one kind of device, such as Brother (printer) or Yealink (phone). It is a guess: a maker of network gear can also sell a NAS
+
+### Vendor
+
+The hosts table shows who made the network card in windows of about 100 columns or more; CSV and JSON files always have the column `Vendor`. The names come from a table of about 290 vendors that are common in small networks, so some devices have none.
+
+`Private MAC` means that software made the address up. Phones and laptops do this on Wi-Fi, and so do some virtual machines. No vendor can be told from such an address, and it may be another one next time.
 
 ### Vulnerability Check
 
@@ -272,7 +350,7 @@ The check looks for:
 - Network shares that the current user can list
 - Several high-risk services on one host
 
-It only judges what it can see from outside: open ports and shares. It does not test for missing patches or weak passwords. The report says how many of the 15 port checks were possible with the ports you scanned; the Security profile covers all 15.
+It only judges what it can see from outside: open ports and shares. It does not test for missing patches or weak passwords. The report says how many of the 15 port checks were possible with the ports you scanned; the default ports and the Security profile cover all 15.
 
 Each finding includes:
 - Severity rating (High, Medium, Low)
@@ -308,9 +386,9 @@ As hosts answer, PowerSweep prints their IP address, response time and name. The
 
 PowerSweep scans these common ports by default (or use option 4 to set custom ports):
 
-20, 21, 22, 23, 25, 53, 80, 88, 110, 123, 135, 139, 143, 389, 443, 445, 465, 587, 636, 993, 995, 1433, 1434, 3306, 3389, 5900, 8080, 8443, 9100
+20, 21, 22, 23, 25, 53, 80, 88, 110, 123, 135, 139, 143, 389, 443, 445, 465, 587, 636, 993, 995, 1433, 1434, 1521, 3306, 3389, 5432, 5900, 5985, 6379, 8080, 8443, 9100, 27017
 
-The Security profile adds: 1521, 5432, 5985, 5986, 6379, 27017
+The Security profile adds: 5986
 
 ### Parallel Probes
 
@@ -395,6 +473,14 @@ Install-Module Pester -RequiredVersion 5.7.1 -Force -SkipPublisherCheck -Scope C
 Install-Module PSScriptAnalyzer -Scope CurrentUser
 Invoke-Pester ./tests
 ```
+
+### Updating the vendor table
+
+The vendor names in `powersweep.ps1` are written by a script. It downloads the list of the IEEE (about 4 MB) and rewrites the table; `-RegistryFile <path>` uses a list you already have:
+```powershell
+./tools/Update-VendorTable.ps1
+```
+Which companies are included, and under which name, is in `tools/vendor-names.txt`.
 
 ## License
 

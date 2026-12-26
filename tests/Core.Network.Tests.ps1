@@ -368,7 +368,7 @@ Describe 'Get-PSWScanMenuItem' {
         $items.Network | Should -BeExactly 'N|Local network|none found (N looks again)'
         $items.Start | Should -BeExactly 'S|Start scan|set an IP range first (2)'
         $items = Get-PSWScanMenuItem -Settings (New-TestSetting '10.0.0.1' '10.0.0.9') -NetworkInfo $null -RangeKey '2' -SpeedKey '3'
-        $items.Start | Should -Match '^S\|Start scan\|9 addresses, about '
+        $items.Start | Should -BeExactly 'S|Start scan|9 addresses, a few seconds'
         $items.Network | Should -BeExactly 'N|Local network|none found (N looks again)'
     }
 
@@ -541,7 +541,7 @@ Describe 'Get-PSWNeighborTable' {
 Describe 'Get-PSWDeviceType' {
     BeforeAll {
         $script:DeviceCases = @(Import-Csv -LiteralPath (Join-Path $script:DataFolder 'device-types.csv'))
-        $script:DefaultPorts = 20, 21, 22, 23, 25, 53, 80, 88, 110, 123, 135, 139, 143, 389, 443, 445, 465, 587, 636, 993, 995, 1433, 1434, 3306, 3389, 5900, 8080, 8443, 9100
+        $script:DefaultPorts = 20, 21, 22, 23, 25, 53, 80, 88, 110, 123, 135, 139, 143, 389, 443, 445, 465, 587, 636, 993, 995, 1433, 1434, 1521, 3306, 3389, 5432, 5900, 5985, 6379, 8080, 8443, 9100, 27017
 
         function Get-CaseLabel {
             # The label for one line of device-types.csv. -Seen: which of its open ports the scan would have found.

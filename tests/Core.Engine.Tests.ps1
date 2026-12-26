@@ -267,7 +267,9 @@ Describe 'Discovery of an office network (/24, 30 live hosts)' {
     }
 
     It 'returns only the documented properties, in order and typed' {
-        @($result.PSObject.Properties | ForEach-Object { $_.Name }) | Should -Be @('Hosts', 'Scanned', 'Cancelled', 'ElapsedMs', 'ProbeErrors', 'LastError', 'Notes')
+        @($result.PSObject.Properties | ForEach-Object { $_.Name }) | Should -Be @('Hosts', 'Scanned', 'Cancelled', 'ElapsedMs', 'ProbeErrors', 'LastError', 'Notes', 'Unprobed')
+        , $result.Unprobed | Should -BeOfType [long[]]
+        $result.Unprobed.Count | Should -Be 0
         $record = $result.Hosts[0]
         @($record.PSObject.Properties | ForEach-Object { $_.Name }) | Should -Be @('IPAddress', 'Hostname', 'MAC', 'Status', 'ResponseTime', 'OpenPorts', 'DeviceType', 'Shares', 'IPNumber', 'Ports', 'Method')
         $record.Hostname | Should -Be 'pc5'
@@ -639,6 +641,8 @@ Describe 'Failures, Esc and errors' {
         $result.Scanned | Should -Be 254
         $result.ProbeErrors | Should -Be 254
         $result.LastError | Should -Be 'network is unreachable'
+        $result.Unprobed.Count | Should -Be 253 -Because 'this PC was found all the same'
+        $result.Unprobed | Should -Not -Contain (ConvertTo-PSWIPNumber -Address '192.168.1.50')
         Get-WorkerMinimum | Should -Be $minimum
     }
 
@@ -659,6 +663,7 @@ Describe 'Failures, Esc and errors' {
         $result = Invoke-TestScan -Last '192.168.1.4'
         @($result.Hosts | ForEach-Object { '{0} {1}' -f $_.IPAddress, $_.Method }) | Should -Be @('192.168.1.1 ICMP', '192.168.1.3 ARP')
         $result.ProbeErrors | Should -Be 1
+        $result.Unprobed | Should -Be @(ConvertTo-PSWIPNumber -Address '192.168.1.4')
     }
 }
 
@@ -710,12 +715,14 @@ Describe 'Large ranges' {
 Describe 'Estimate' {
     BeforeAll { . (Get-PSWFunctionBlock -Script core) }
     It 'estimates <Count> addresses at <TimeoutMs> ms with <Probes> probes as <Text>' -ForEach @(
-        @{ Count = 254; TimeoutMs = 300; Probes = 128; Text = 'about 5 seconds' }
+        @{ Count = 254; TimeoutMs = 300; Probes = 128; Text = 'a few seconds' }
         @{ Count = 4096; TimeoutMs = 300; Probes = 128; Text = 'about 25 seconds' }
         @{ Count = 65534; TimeoutMs = 300; Probes = 128; Text = 'about 3 minutes' }
         @{ Count = 16384; TimeoutMs = 300; Probes = 128; Text = 'about 45 seconds' }
         @{ Count = 16777214; TimeoutMs = 300; Probes = 128; Text = 'about 11 hours' }
-        @{ Count = 1; TimeoutMs = 300; Probes = 512; Text = 'about 5 seconds' }
+        @{ Count = 1; TimeoutMs = 300; Probes = 512; Text = 'a few seconds' }
+        @{ Count = 6; TimeoutMs = 1000; Probes = 128; Text = 'a few seconds' }         # exactly 5 seconds
+        @{ Count = 6; TimeoutMs = 1100; Probes = 128; Text = 'about 10 seconds' }      # just above
     ) {
         Get-PSWScanEstimate -Count $Count -TimeoutMs $TimeoutMs -MaxConcurrency $Probes | Should -BeExactly $Text
     }

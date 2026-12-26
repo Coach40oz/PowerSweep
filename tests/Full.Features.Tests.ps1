@@ -26,7 +26,7 @@ BeforeAll {
     function New-TestReport {
         # What Import-PSWScanReport returns and what the app keeps as the last scan.
         param($Hosts = @(), [string]$StartIP = '', [string]$EndIP = '', [bool]$PortScan = $true, [int[]]$PortsScanned = @(), $ShareScan = $true)
-        return [pscustomobject]@{ Hosts = @($Hosts); StartIP = $StartIP; EndIP = $EndIP; PortScan = $PortScan; PortsScanned = [int[]]@($PortsScanned); ShareScan = $ShareScan; Completed = $true }
+        return [pscustomobject]@{ Hosts = @($Hosts); StartIP = $StartIP; EndIP = $EndIP; PortScan = $PortScan; PortsScanned = [int[]]@($PortsScanned); ShareScan = $ShareScan; Completed = $true; Unprobed = [long[]]@() }
     }
 
     function New-TestSettings {
@@ -50,10 +50,15 @@ BeforeAll {
 }
 
 Describe 'Ports and profiles' {
-    It 'has the 29 documented default ports as integers' {
+    It 'has the 34 documented default ports as integers' {
         $ports = @(Get-PSWDefaultPort)
-        ($ports -join ',') | Should -Be '20,21,22,23,25,53,80,88,110,123,135,139,143,389,443,445,465,587,636,993,995,1433,1434,3306,3389,5900,8080,8443,9100'
+        ($ports -join ',') | Should -Be '20,21,22,23,25,53,80,88,110,123,135,139,143,389,443,445,465,587,636,993,995,1433,1434,1521,3306,3389,5432,5900,5985,6379,8080,8443,9100,27017'
         $ports | ForEach-Object { $_ | Should -BeOfType [int] }
+    }
+
+    It 'checks every risk rule with the default ports' {
+        # A new rule whose port is missing from the default list would leave every default scan incomplete.
+        @(Get-PSWUncheckedPort -PortsScanned @(Get-PSWDefaultPort)) -join ', ' | Should -BeNullOrEmpty
     }
 
     It 'profile <Name>: <Timeout> ms, <Probes> probes, <PortCount> own ports' -ForEach @(
@@ -75,13 +80,14 @@ Describe 'Ports and profiles' {
         $security = @((Get-PSWScanProfile -Name 'Security').CustomPorts)
         foreach ($port in @(Get-PSWDefaultPort) + @(1521, 5432, 5985, 5986, 6379, 27017)) { $security | Should -Contain $port }
         foreach ($port in $security) { Get-PSWServiceName -Port $port | Should -Not -Be 'Unknown' }
+        @($security | Sort-Object -Unique).Count | Should -Be $security.Count -Because 'no port is scanned twice'
         Get-PSWServiceName -Port 80 | Should -Be 'HTTP'
         Get-PSWServiceName -Port 12345 | Should -Be 'Unknown'
     }
 
     It 'uses the custom ports, or the defaults when there are none' {
-        @(Get-PSWEffectivePort -Settings @{ CustomPorts = @() }).Count | Should -Be 29
-        @(Get-PSWEffectivePort -Settings @{ CustomPorts = $null }).Count | Should -Be 29
+        @(Get-PSWEffectivePort -Settings @{ CustomPorts = @() }).Count | Should -Be 34
+        @(Get-PSWEffectivePort -Settings @{ CustomPorts = $null }).Count | Should -Be 34
         $one = @(Get-PSWEffectivePort -Settings @{ CustomPorts = @([long]8080) })
         $one | Should -Be @(8080)
         $one[0] | Should -BeOfType [int]
@@ -591,7 +597,9 @@ Describe 'Vulnerability report' {
         (Get-PSWScreenText) | Should -Match 'FINDINGS: none on 4 hosts'
         (Get-PSWScreenText) | Should -Not -Match 'not checked'
         Show-PSWVulnerabilityReport -Vulnerabilities @() -HostCount 4 -PortsScanned @(Get-PSWDefaultPort)
-        (Get-PSWScreenText) | Should -Match '10 of 15 port checks done, not checked: 1521, 5432, 5985, 6379, 27017'
+        (Get-PSWScreenText) | Should -Not -Match 'not checked'
+        Show-PSWVulnerabilityReport -Vulnerabilities @() -HostCount 4 -PortsScanned 21, 23, 80, 443, 445, 3389
+        (Get-PSWScreenText) | Should -Match '5 of 15 port checks done, not checked: 1433, 1521, 3306, 5432, 5900, 5985, 6379, 8080, 9100, 27017'
     }
 
     It 'gives no all-clear when none of the scanned ports belongs to the check (<Ports>)' -ForEach @(@{ Ports = @(22, 443) }, @{ Ports = @(80) }) {
@@ -779,7 +787,7 @@ Describe 'Whole report and filter result' {
 
 Describe 'Export' {
     BeforeAll {
-        $script:Header = '"IPAddress","Hostname","MAC","Status","ResponseTime","OpenPorts","DeviceType","Shares"'
+        $script:Header = '"IPAddress","Hostname","MAC","Status","ResponseTime","OpenPorts","DeviceType","Shares","Vendor"'
         $script:Hosts = @(
             (New-TestHost -IP '192.168.1.100')
             (New-TestHost -IP '192.168.1.20' -Name 'fs01' -Ports 139, 445 -Shares 'Data, Public' -MAC 'AA-BB-CC-00-00-20')
@@ -789,7 +797,7 @@ Describe 'Export' {
     BeforeEach { $script:Folder = New-TestFolder }
     AfterEach { Remove-Item -LiteralPath $script:Folder -Recurse -Force -ErrorAction SilentlyContinue }
 
-    It 'writes a CSV with the 8 columns, one row per host, in address order' {
+    It 'writes a CSV with the 9 columns, one row per host, in address order' {
         $file = Export-PSWCsv -Hosts $script:Hosts -Folder $script:Folder
         [System.IO.Path]::GetDirectoryName($file) | Should -Be $script:Folder
         [System.IO.Path]::GetFileName($file) | Should -Match '^PowerSweep_\d{8}_\d{6}\.csv$'
@@ -799,7 +807,7 @@ Describe 'Export' {
         $lines[0] | Should -BeExactly $script:Header
         $lines.Count | Should -Be 4
         @(Import-Csv -LiteralPath $file | ForEach-Object { $_.IPAddress }) | Should -Be @('192.168.1.3', '192.168.1.20', '192.168.1.100')
-        $lines[2] | Should -BeExactly '"192.168.1.20","fs01","AA-BB-CC-00-00-20","Online","2 ms","139 (NetBIOS), 445 (SMB)","Unknown","Data, Public"'
+        $lines[2] | Should -BeExactly '"192.168.1.20","fs01","AA-BB-CC-00-00-20","Online","2 ms","139 (NetBIOS), 445 (SMB)","Unknown","Data, Public",""'
     }
 
     It 'a CSV of <Count> host(s) has <Count> row(s) under the header' -ForEach @(@{ Count = 0 }, @{ Count = 1 }) {
@@ -860,10 +868,10 @@ Describe 'Export' {
         $raw | Should -Match '"ScanDate":\s*"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d"'
         $json = $raw | ConvertFrom-Json
         (@($json.PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -Be 'ScanMetadata,Hosts,Vulnerabilities'
-        (@($json.Hosts[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -Be 'IPAddress,Hostname,MAC,Status,ResponseTime,OpenPorts,DeviceType,Shares'
+        (@($json.Hosts[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -Be 'IPAddress,Hostname,MAC,Status,ResponseTime,OpenPorts,DeviceType,Shares,Vendor'
         $meta = $json.ScanMetadata
         $meta.Tool | Should -Be 'PowerSweep'
-        $meta.Version | Should -Be '5.0'
+        $meta.Version | Should -Be '5.1'
         $meta.StartIP | Should -Be '192.168.1.1'
         $meta.EndIP | Should -Be '192.168.1.254'
         $meta.Completed | Should -BeTrue
@@ -883,6 +891,18 @@ Describe 'Export' {
         ([System.IO.File]::ReadAllText($file) | ConvertFrom-Json).ScanMetadata.VulnerabilitiesFound | Should -BeExactly 0
         (Import-PSWScanReport -Path $file).ShareScan | Should -BeExactly $true
         (Import-PSWScanReport -Path $script:CleanFile).ShareScan | Should -BeNullOrEmpty -Because 'v4.1 did not write it'
+        @((Import-PSWScanReport -Path $script:CleanFile).Unprobed).Count | Should -Be 0 -Because 'v4.1 did not write it'
+    }
+
+    It 'JSON keeps the addresses that could not be probed: <Count>' -ForEach @(@{ Count = 0 }, @{ Count = 1 }, @{ Count = 3 }) {
+        $numbers = [long[]]@(@(3232235786, 3232235787, 3232235790) | Select-Object -First $Count)
+        $file = Export-PSWJson -Hosts @() -Vulnerabilities @() -Settings (New-TestSettings) -PortsScanned @() -Folder $script:Folder -Unprobed $numbers
+        $raw = [System.IO.File]::ReadAllText($file)
+        $raw | Should -Match '"Unprobed":\s*\['
+        @(($raw | ConvertFrom-Json).ScanMetadata.Unprobed) | Should -Be @(@('192.168.1.10', '192.168.1.11', '192.168.1.14') | Select-Object -First $Count)
+        $saved = Import-PSWScanReport -Path $file
+        , $saved.Unprobed | Should -BeOfType [long[]]
+        $saved.Unprobed | Should -Be $numbers
     }
 
     It 'JSON of 254 hosts stays below 200 KB' {
@@ -917,6 +937,29 @@ Describe 'Export' {
         { Resolve-PSWExportFolder -Path (Join-Path $blocker 'sub') } | Should -Throw '*Cannot use the folder*sub*'
         { Export-PSWCsv -Hosts $script:Hosts -Folder (Join-Path $blocker 'sub') } | Should -Throw '*Cannot use the folder*'
         { Export-PSWJson -Hosts $script:Hosts -Vulnerabilities @() -Settings (New-TestSettings) -PortsScanned @() -Folder 'nodrive:\x' } | Should -Throw '*Cannot use the folder*'
+    }
+}
+
+Describe 'Get-PSWNewestReport' {
+    BeforeEach { $script:Folder = New-TestFolder }
+    AfterEach { Remove-Item -LiteralPath $script:Folder -Recurse -Force -ErrorAction SilentlyContinue }
+
+    It 'takes <Expected> from: <Names>' -ForEach @(
+        @{ Expected = 'PowerSweep_20260102_080000.json'; Names = 'PowerSweep_20260101_090000.json', 'PowerSweep_20260102_080000.json', 'PowerSweep_baseline.json' }
+        @{ Expected = 'PowerSweep_20260101_090000.json'; Names = 'PowerSweep_20260101_090000.json', 'PowerSweep_20260102_080000_old.json', 'PowerSweep_20260102_080000 - Copy.json', 'PowerSweep_99999999.json' }
+        @{ Expected = 'PowerSweep_20260101_090000_2.json'; Names = 'PowerSweep_20260101_090000.json', 'PowerSweep_20260101_090000_2.json' }
+        @{ Expected = 'PowerSweep_20260101_090000_10.json'; Names = 'PowerSweep_20260101_090000.json', 'PowerSweep_20260101_090000_2.json', 'PowerSweep_20260101_090000_10.json', 'PowerSweep_20260101_090000_9.json' }
+        @{ Expected = ''; Names = 'PowerSweep_baseline.json', 'other.json' }
+    ) {
+        foreach ($name in $Names) { Set-Content -LiteralPath (Join-Path $script:Folder $name) -Value '{}' }
+        $found = Get-PSWNewestReport -Folder $script:Folder
+        if ($Expected) { [System.IO.Path]::GetFileName($found) | Should -BeExactly $Expected } else { $found | Should -BeExactly '' }
+    }
+
+    It 'knows the names that an export gives, also when a name is taken' {
+        $files = @(1..11 | ForEach-Object { Export-PSWJson -Hosts @() -Vulnerabilities @() -Settings (New-TestSettings) -PortsScanned @() -Folder $script:Folder })
+        Get-PSWNewestReport -Folder $script:Folder | Should -Be $files[-1]
+        Get-PSWNewestReport -Folder $script:Folder -Except $files[-1] | Should -Be $files[-2]
     }
 }
 
@@ -1117,6 +1160,40 @@ Describe 'Compare' {
         $shrunk.OutsideRangeCount | Should -Be 1
     }
 
+    It 'leaves out an address that the <Side> scan could not probe, and says so' -ForEach @(@{ Side = 'saved' }, @{ Side = 'current' }) {
+        # .1 is in both; .2 and .3 only in the scan that could probe them; .9 could not be probed and nobody ever saw it.
+        $less = New-TestReport -StartIP '10.0.0.1' -EndIP '10.0.0.99' -PortsScanned @(80) -Hosts @(New-TestHost -IP '10.0.0.1')
+        $more = New-TestReport -StartIP '10.0.0.1' -EndIP '10.0.0.99' -PortsScanned @(80) -Hosts @((New-TestHost -IP '10.0.0.1'), (New-TestHost -IP '10.0.0.2'), (New-TestHost -IP '10.0.0.3'))
+        $less.Unprobed = [long[]]@(167772162, 167772169)
+        $scans = @{ Previous = $more; Current = $less }
+        if ($Side -eq 'saved') { $scans = @{ Previous = $less; Current = $more } }
+        $result = Compare-PSWScan @scans
+        $lists = @{ saved = @($result.NewHosts); current = @($result.RemovedHosts) }
+        @($lists[$Side] | ForEach-Object { $_.IPAddress }) | Should -Be @('10.0.0.3')
+        (@($result.NewHosts).Count + @($result.RemovedHosts).Count) | Should -Be 1
+        $result.UnchangedCount | Should -Be 1
+        $result.OutsideRangeCount | Should -Be 0
+        @($result.Notes) | Should -Be @('Not compared: 1 host that one of the scans could not probe.')
+    }
+
+    It 'knows whether two ranges have an address in common: <A> and <B>' -ForEach @(
+        @{ A = '10.0.0.1-10.0.0.3'; B = '10.0.0.11-10.0.0.13'; Expected = $false }
+        @{ A = '10.0.0.11-10.0.0.13'; B = '10.0.0.1-10.0.0.3'; Expected = $false }
+        @{ A = '10.0.0.1-10.0.0.3'; B = '10.0.0.3-10.0.0.9'; Expected = $true }
+        @{ A = '10.0.0.5-10.0.0.5'; B = '10.0.0.1-10.0.0.9'; Expected = $true }
+        @{ A = '-'; B = '10.0.0.1-10.0.0.9'; Expected = $true }          # a report that does not say what it covered
+    ) {
+        $scans = @(foreach ($range in $A, $B) { New-TestReport -StartIP $range.Split('-')[0] -EndIP $range.Split('-')[1] })
+        Test-PSWCommonRange -Previous $scans[0] -Current $scans[1] | Should -BeExactly $Expected
+    }
+
+    It 'compares with a scan that does not know which addresses it could not probe' {
+        $before = New-TestReport -PortsScanned @(80) -Hosts @(New-TestHost -IP '10.0.0.1') | Select-Object -Property * -ExcludeProperty Unprobed
+        $result = Compare-PSWScan -Previous $before -Current (New-TestReport -PortsScanned @(80))
+        @($result.RemovedHosts).Count | Should -Be 1
+        @($result.Notes).Count | Should -Be 0
+    }
+
     It 'warns when the <Side> scan was stopped early' -ForEach @(@{ Side = 'saved' }, @{ Side = 'current' }) {
         $before = New-TestReport -PortsScanned @(80)
         $after = New-TestReport -PortsScanned @(80)
@@ -1286,5 +1363,94 @@ Describe 'Settings file' {
     It 'the default path is .powersweep/config.json in the home folder' {
         Get-PSWDefaultConfigPath | Should -Match '^.+[\\/]\.powersweep[\\/]config\.json$'
         [System.IO.Path]::IsPathRooted((Get-PSWDefaultConfigPath)) | Should -BeTrue
+    }
+}
+
+Describe 'ConvertFrom-PSWArgument' {
+    It 'reads names in any case, values, lists, colons and switches' {
+        $result = ConvertFrom-PSWArgument -Arguments '-nomenu', '-RANGE', '10.0.0.1-10.0.0.9', '-Ports', @(22, '8000-8010'), '-TimeoutMs', 400, '-OutFolder:C:\My Scans', '-Json:', $true, '-Csv:$false', '-Compare:', 'Latest'
+        $result.Error | Should -BeNullOrEmpty
+        $result.Values.Count | Should -Be 8
+        $result.Values.NoMenu | Should -BeTrue
+        $result.Values.Range | Should -BeExactly '10.0.0.1-10.0.0.9'
+        $result.Values.Ports | Should -BeExactly '22,8000-8010'
+        $result.Values.TimeoutMs | Should -BeExactly '400'
+        $result.Values.OutFolder | Should -BeExactly 'C:\My Scans'
+        $result.Values.Json | Should -BeTrue
+        $result.Values.Csv | Should -BeFalse
+        $result.Values.Compare | Should -BeExactly 'Latest'
+    }
+
+    It 'takes nothing at all: <Case>' -ForEach @(@{ Case = 'null'; Value = $null }, @{ Case = 'an empty list'; Value = @() }) {
+        $result = ConvertFrom-PSWArgument -Arguments $Value
+        $result.Error | Should -BeNullOrEmpty
+        $result.Values.Count | Should -Be 0
+    }
+
+    It 'takes a real boolean after a switch as its value, and nothing else' {
+        $result = ConvertFrom-PSWArgument -Arguments '-NoMenu', $true, '-Json', $false, '-Csv', '-AlertOnChange'
+        $result.Error | Should -BeNullOrEmpty
+        $result.Values.NoMenu | Should -BeExactly $true
+        $result.Values.Json | Should -BeExactly $false
+        $result.Values.Csv | Should -BeExactly $true
+        $result.Values.AlertOnChange | Should -BeExactly $true
+        (ConvertFrom-PSWArgument -Arguments '-Json', 'False').Error | Should -BeLike "'False' does not belong to a parameter."
+        (ConvertFrom-PSWArgument -Arguments '-Json', $false, $true).Error | Should -BeLike "'True' does not belong to a parameter."
+    }
+
+    It 'understands the long dash of a word processor' {
+        (ConvertFrom-PSWArgument -Arguments ([string][char]0x2013 + 'NoMenu')).Values.NoMenu | Should -BeTrue
+    }
+
+    It 'says what is wrong: <Text>' -ForEach @(
+        @{ Text = '-NoMenuu'; Message = "'-NoMenuu' is not a parameter*-NoMenu*" }
+        @{ Text = '-Range'; Message = '-Range needs a value.' }
+        @{ Text = '-Range|-Json'; Message = '-Range needs a value.' }
+        @{ Text = '10.0.0.1'; Message = "'10.0.0.1' does not belong to a parameter." }
+        @{ Text = '-Ports|22|80'; Message = "'80' does not belong to a parameter." }
+        @{ Text = '-Json|-json'; Message = '-Json was given twice.' }
+        @{ Text = '-Json:maybe'; Message = "-Json 'maybe' is not usable*" }
+        @{ Text = '-Range10.0.0.1'; Message = "'-Range10.0.0.1' is not a parameter*" }
+    ) {
+        (ConvertFrom-PSWArgument -Arguments $Text.Split('|')).Error | Should -BeLike $Message
+    }
+}
+
+Describe 'Test-PSWOneCommandProcess' {
+    It '<Expected> for: powershell <Line>' -ForEach @(
+        @{ Expected = $true; Line = '-NoProfile -ExecutionPolicy Bypass -File powersweep.ps1 -NoMenu' }
+        @{ Expected = $true; Line = '-ep bypass -f powersweep.ps1 -NoExit' }          # that -NoExit belongs to the script
+        @{ Expected = $true; Line = '-NoProfile -Command iex' }
+        @{ Expected = $true; Line = '-w hidden -c iex' }
+        @{ Expected = $true; Line = '/NonInteractive /c iex' }
+        @{ Expected = $true; Line = '-EncodedCommand aQBlAHgA' }
+        @{ Expected = $true; Line = '-enc aQBlAHgA -NoProfile' }
+        @{ Expected = $true; Line = 'powersweep.ps1 -NoMenu' }
+        @{ Expected = $false; Line = '' }
+        @{ Expected = $false; Line = '-NoLogo -NoProfile' }
+        @{ Expected = $false; Line = '-ExecutionPolicy Bypass' }
+        @{ Expected = $false; Line = '-NonInteractive' }
+        @{ Expected = $false; Line = '-NoExit -File powersweep.ps1' }
+        @{ Expected = $false; Line = '-noe -c iex' }
+        @{ Expected = $false; Line = '-enc aQBlAHgA -NoExit' }
+        @{ Expected = $false; Line = '-Command -' }
+        @{ Expected = $false; Line = '-File -' }
+        @{ Expected = $false; Line = '-' }
+        @{ Expected = $false; Line = '-WorkingDirectory C:\Scans' }
+    ) {
+        Test-PSWOneCommandProcess -ProcessArguments (@('powershell.exe') + @($Line -split ' ' -ne '')) | Should -Be $Expected
+    }
+
+    It 'a process without any arguments is a prompt' {
+        Test-PSWOneCommandProcess -ProcessArguments @() | Should -BeFalse
+    }
+}
+
+Describe 'Exit-PSWRun' {
+    It 'only sets LASTEXITCODE when a caller has more to do, as this test has' {
+        $global:LASTEXITCODE = 0
+        Exit-PSWRun -Code 2
+        $global:LASTEXITCODE | Should -Be 2
+        $global:LASTEXITCODE = 0
     }
 }

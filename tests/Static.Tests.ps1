@@ -3,8 +3,8 @@
 
 BeforeDiscovery {
     $script:Targets = @(
-        @{ Name = 'powersweep.ps1'; Key = 'full'; Entry = 'Start-PowerSweep'; MaxLines = 2900 }
-        @{ Name = 'PowerSweeplite.ps1'; Key = 'lite'; Entry = 'Start-PowerSweepLite'; MaxLines = 1650 }
+        @{ Name = 'powersweep.ps1'; Key = 'full'; Entry = 'Start-PowerSweep'; Call = 'Start-PowerSweep $args[0]'; BlockArguments = '$args'; MaxLines = 3600 }
+        @{ Name = 'PowerSweeplite.ps1'; Key = 'lite'; Entry = 'Start-PowerSweepLite'; Call = 'Start-PowerSweepLite'; BlockArguments = ''; MaxLines = 1800 }
     )
 }
 
@@ -72,19 +72,32 @@ Describe 'Source file <Name>' -ForEach $script:Targets {
         $text | Should -Not -Match 'RunAsAdministrator'
     }
 
-    It 'never calls exit' {
-        # Started with "irm ... | iex" the script runs inside the user's own shell: exit would close their window.
+    It 'calls exit only in Exit-PSWRun, behind its check, and Lite never does' {
+        # Started with "irm ... | iex" the script runs inside the user's own shell: exit would close their window. The one
+        # exception hands the exit code of an unattended run over, and only where the process ends anyway.
         $exits = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.ExitStatementAst] }, $true))
-        $exits.Count | Should -Be 0 -Because ('exit found at line(s) ' + (($exits | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '))
+        $expected = @(0, 1)[[int]($Key -eq 'full')]
+        $exits.Count | Should -Be $expected -Because ('exit found at line(s) ' + (($exits | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '))
+        if ($expected -eq 0) { return }
+        Get-EnclosingFunctionName $exits[0] | Should -BeExactly 'Exit-PSWRun'
+        $function = @($functions | Where-Object { $_.Name -eq 'Exit-PSWRun' })[0]
+        # The whole body, so that no part of the check can get lost unnoticed.
+        $code = @($function.Body.EndBlock.Statements | ForEach-Object { $_.Extent.Text })
+        $code.Count | Should -Be 4
+        $code[0] | Should -BeExactly '$isLast = $false'
+        foreach ($part in "(`$Host.Name -eq 'ConsoleHost') -and (`$NestedPromptLevel -eq 0) -and ", '(Test-PSWOneCommandProcess -ProcessArguments ([System.Environment]::GetCommandLineArgs())) -and (Test-PSWLastStatement)', 'catch { $isLast = $false }') { $code[1].Contains($part) | Should -BeTrue -Because $part }
+        $code[2] | Should -BeExactly 'if ($isLast) { exit $Code }'
+        $code[3] | Should -BeExactly '$global:LASTEXITCODE = $Code'
     }
 
-    It 'keeps no state in the global scope' {
+    It 'keeps no state in the global scope (LASTEXITCODE, set in Exit-PSWRun, is what callers read)' {
         $globals = @($ast.FindAll({ param($n) ($n -is [System.Management.Automation.Language.VariableExpressionAst]) -and $n.VariablePath.IsGlobal }, $true))
+        $globals = @($globals | Where-Object { -not (($Key -eq 'full') -and ($_.VariablePath.UserPath -ceq 'global:LASTEXITCODE') -and ((Get-EnclosingFunctionName $_) -ceq 'Exit-PSWRun')) })
         $globals.Count | Should -Be 0 -Because ('global variable used at line(s) ' + (($globals | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '))
         @($functions | Where-Object { $_.Name -match '^global:' }).Count | Should -Be 0
     }
 
-    It 'is one "& { }" block that holds function definitions, followed by one call to <Entry>' {
+    It 'is one "& { }" block that holds function definitions, followed by one call: <Call>' {
         # The block keeps the functions out of the session that ran "irm ... | iex". The tests load the functions from it
         # and rely on nothing running at load time except the entry call.
         foreach ($part in $ast, $body) {
@@ -93,11 +106,18 @@ Describe 'Source file <Name>' -ForEach $script:Targets {
             $part.ProcessBlock | Should -BeNullOrEmpty
         }
         @($ast.EndBlock.Statements).Count | Should -Be 1
+        # Behind the block of the full script stands $args and nothing else. The block hands that list to the entry function
+        # as it is. A param() block instead would leave its variables in the session of the user.
+        $pipeline = $ast.EndBlock.Statements[0].PipelineElements
+        @($pipeline).Count | Should -Be 1
+        "$($pipeline[0].InvocationOperator)" | Should -Be 'Ampersand'
+        (@($pipeline[0].CommandElements | Select-Object -Skip 1 | ForEach-Object { $_.Extent.Text }) -join ' ') | Should -BeExactly $BlockArguments
+        @($pipeline[0].Redirections).Count | Should -Be 0
         $body | Should -Not -Be $ast
         $statements = @($body.EndBlock.Statements)
         $other = @($statements | Where-Object { $_ -isnot [System.Management.Automation.Language.FunctionDefinitionAst] })
         $other.Count | Should -Be 1 -Because ('unexpected top-level statement(s) at line(s) ' + (($other | ForEach-Object { $_.Extent.StartLineNumber }) -join ', '))
-        $other[0].Extent.Text.Trim() | Should -BeExactly $Entry
+        $other[0].Extent.Text.Trim() | Should -BeExactly $Call
         $statements[$statements.Count - 1] | Should -Be $other[0]
         @($functions | Where-Object { $_.Name -eq $Entry }).Count | Should -Be 1
     }
@@ -241,5 +261,20 @@ $after = @(Get-Snapshot)
         $lines | Should -Contain 'Goodbye.'
         $lines | Should -Contain 'LEFT='
         $lines | Should -Contain 'ERRORS=0'
+    }
+}
+
+Describe 'README.md' {
+    It 'names the version of both scripts, and the release tag of that version' {
+        # The address with a tag only works for a tag that exists: the release of a version is named v<version>.0.
+        $readme = [System.IO.File]::ReadAllText((Join-Path $global:PSWTestRepoRoot 'README.md'))
+        $full = [regex]::Match([System.IO.File]::ReadAllText((Get-PSWScriptPath -Script full)), '(?m)^\s*Version:\s+(\d+\.\d+)\s*$').Groups[1].Value
+        $lite = [regex]::Match([System.IO.File]::ReadAllText((Get-PSWScriptPath -Script lite)), '(?m)^\s*Version:\s+(\d+\.\d+) \(Lite\)\s*$').Groups[1].Value
+        $full | Should -Match '^\d+\.\d+$'
+        $lite | Should -Match '^\d+\.\d+$'
+        $readme | Should -Match ('(?m)^# PowerSweep ' + [regex]::Escape($full) + '$')
+        $readme | Should -Match ([regex]::Escape("| PowerSweep $full | PowerSweep Lite $lite |"))
+        $tags = @([regex]::Matches($readme, 'PowerSweep/(v\d+\.\d+\.\d+)/|`(v\d+\.\d+\.\d+)`') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value } | Sort-Object -Unique)
+        $tags | Should -Be @("v$full.0")
     }
 }
