@@ -787,7 +787,7 @@ Describe 'Whole report and filter result' {
 
 Describe 'Export' {
     BeforeAll {
-        $script:Header = '"IPAddress","Hostname","MAC","Status","ResponseTime","OpenPorts","DeviceType","Shares"'
+        $script:Header = '"IPAddress","Hostname","MAC","Status","ResponseTime","OpenPorts","DeviceType","Shares","Vendor"'
         $script:Hosts = @(
             (New-TestHost -IP '192.168.1.100')
             (New-TestHost -IP '192.168.1.20' -Name 'fs01' -Ports 139, 445 -Shares 'Data, Public' -MAC 'AA-BB-CC-00-00-20')
@@ -797,7 +797,7 @@ Describe 'Export' {
     BeforeEach { $script:Folder = New-TestFolder }
     AfterEach { Remove-Item -LiteralPath $script:Folder -Recurse -Force -ErrorAction SilentlyContinue }
 
-    It 'writes a CSV with the 8 columns, one row per host, in address order' {
+    It 'writes a CSV with the 9 columns, one row per host, in address order' {
         $file = Export-PSWCsv -Hosts $script:Hosts -Folder $script:Folder
         [System.IO.Path]::GetDirectoryName($file) | Should -Be $script:Folder
         [System.IO.Path]::GetFileName($file) | Should -Match '^PowerSweep_\d{8}_\d{6}\.csv$'
@@ -807,7 +807,7 @@ Describe 'Export' {
         $lines[0] | Should -BeExactly $script:Header
         $lines.Count | Should -Be 4
         @(Import-Csv -LiteralPath $file | ForEach-Object { $_.IPAddress }) | Should -Be @('192.168.1.3', '192.168.1.20', '192.168.1.100')
-        $lines[2] | Should -BeExactly '"192.168.1.20","fs01","AA-BB-CC-00-00-20","Online","2 ms","139 (NetBIOS), 445 (SMB)","Unknown","Data, Public"'
+        $lines[2] | Should -BeExactly '"192.168.1.20","fs01","AA-BB-CC-00-00-20","Online","2 ms","139 (NetBIOS), 445 (SMB)","Unknown","Data, Public",""'
     }
 
     It 'a CSV of <Count> host(s) has <Count> row(s) under the header' -ForEach @(@{ Count = 0 }, @{ Count = 1 }) {
@@ -868,7 +868,7 @@ Describe 'Export' {
         $raw | Should -Match '"ScanDate":\s*"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d"'
         $json = $raw | ConvertFrom-Json
         (@($json.PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -Be 'ScanMetadata,Hosts,Vulnerabilities'
-        (@($json.Hosts[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -Be 'IPAddress,Hostname,MAC,Status,ResponseTime,OpenPorts,DeviceType,Shares'
+        (@($json.Hosts[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -Be 'IPAddress,Hostname,MAC,Status,ResponseTime,OpenPorts,DeviceType,Shares,Vendor'
         $meta = $json.ScanMetadata
         $meta.Tool | Should -Be 'PowerSweep'
         $meta.Version | Should -Be '5.0'

@@ -699,7 +699,7 @@ Describe 'Full app' {
             $text | Should -Match 'S scan again  F filter  C compare  Enter menu  Q quit$' -Because 'E and J would turn the exports off'
             $rows = @(Import-Csv -LiteralPath @(Get-ChildItem -LiteralPath $folder -Filter '*.csv')[0].FullName)
             $rows.Count | Should -Be 6
-            (@($rows[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -Be 'IPAddress,Hostname,MAC,Status,ResponseTime,OpenPorts,DeviceType,Shares'
+            (@($rows[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should -Be 'IPAddress,Hostname,MAC,Status,ResponseTime,OpenPorts,DeviceType,Shares,Vendor'
             $json = Get-Content -Raw -LiteralPath @(Get-ChildItem -LiteralPath $folder -Filter '*.json')[0].FullName | ConvertFrom-Json
             $json.ScanMetadata.StartIP | Should -Be '192.168.1.9'
             $json.ScanMetadata.Completed | Should -BeTrue

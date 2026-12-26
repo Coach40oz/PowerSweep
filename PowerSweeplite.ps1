@@ -755,7 +755,8 @@ function Get-PSWNeighborTable {
 
 function Get-PSWDeviceType {
     # Best guess at what a host is, from its name and open ports. Ordered rules, the first match decides.
-    param([string]$IPAddress, [string]$Hostname, [int[]]$Ports = @(), [string]$Gateway)
+    # Vendor, if the caller knows it, is the maker of the network card; it only counts when nothing else tells the type.
+    param([string]$IPAddress, [string]$Hostname, [int[]]$Ports = @(), [string]$Gateway, [string]$Vendor)
     if ($Gateway -and ($IPAddress -eq $Gateway)) { return 'Router/Gateway' }
 
     # Only the host label counts: a DNS suffix such as "wifi.school.edu" says nothing about the device.
@@ -828,6 +829,18 @@ function Get-PSWDeviceType {
     if ($windowsName) { return 'Windows' }
     if ($linuxName) { return 'Linux' }
     if (@(80, 443, 8080, 8443 | Where-Object { $Ports -contains $_ }).Count -gt 0) { return 'Web Device' }
+
+    # Makers of one kind of device. HP, Apple, Samsung, Dell, Cisco, Ubiquiti and others that make many kinds must stay out.
+    switch -Regex ($Vendor) {
+        '^(?:Bixolon|Brother|Canon|Konica Minolta|Kyocera|Lexmark|Pantum|Printronix|Ricoh|RISO|SATO|Star Micronics|Xerox)$' { return 'Printer' }
+        '^(?:Amcrest|Arecont|Arlo|Avigilon|Axis|Dahua|Ezviz|GeoVision|Hanwha|Hikvision|i-PRO|Lorex|Mobotix|Night Owl|Reolink|Swann|Uniview|Vivotek)$' { return 'Camera' }
+        '^(?:Fanvil|Mitel|Poly|Snom|Spectralink|Yealink)$' { return 'VoIP Phone' }
+        '^(?:Drobo|QNAP|Synology|Thecus)$' { return 'NAS' }
+        '^(?:Arista|Brocade|Cambium|Check Point|Cradlepoint|DrayTek|Edgecore|eero|EnGenius|Extreme|F5|Fortinet|Juniper|Linksys|Luxul|MikroTik|Mist)$' { return 'Network Device' }
+        '^(?:Netgear|Open Mesh|Pakedge|Palo Alto|Peplink|Riverbed|Ruckus|SonicWall|Sophos|Stormshield|VeloCloud|WatchGuard|Zyxel)$' { return 'Network Device' }
+        '^(?:Roku|Sonos)$' { return 'Media Device' }
+        '^(?:August|Blink|ecobee|Espressif|Lutron|Philips Hue|Ring|Shelly|Tuya|Wyze)$' { return 'IoT Device' }
+    }
     return 'Unknown'
 }
 
@@ -1320,13 +1333,19 @@ function Write-PSWReportLine {
 
 function Show-PSWHostTable {
     # The result table. In a narrow window the host name gets the room of the Response column.
+    # Hosts with a Vendor get a column for it when the window is wide enough; the Lite script knows no vendors.
     param([object[]]$Hosts)
-    $isNarrow = ((Get-PSWLayoutWidth) -lt 90)
+    $layout = Get-PSWLayoutWidth
+    $isNarrow = ($layout -lt 90)
+    $withVendor = (($layout -ge 100) -and (@($Hosts | Where-Object { ($null -ne $_) -and $_.PSObject.Properties['Vendor'] -and $_.Vendor }).Count -gt 0))
+    $nameRoom = [int]::MaxValue                              # beside a vendor the name has less room: what the other columns leave
+    if ($withVendor) { $nameRoom = $layout - 85 }
     # A dash instead of 'Unknown': the gaps must not be louder than the names. No room for a DNS suffix: leave it out.
-    $name = @{ Name = 'Hostname'; Expression = { $text = $_.Hostname; if ($isNarrow) { $text = $text.Split('.')[0] }; $text -replace '^Unknown$', '-' } }
+    $name = @{ Name = 'Hostname'; Expression = { $text = $_.Hostname; if ($isNarrow -or ($text.Length -gt $nameRoom)) { $text = $text.Split('.')[0] }; $text -replace '^Unknown$', '-' } }
     $mac = @{ Name = 'MAC'; Expression = { $_.MAC -replace '^Unknown$', '-' } }
+    $maker = @{ Name = 'Vendor'; Expression = { if ($withVendor -and $_.PSObject.Properties['Vendor'] -and $_.Vendor) { $_.Vendor } else { '-' } } }
     $color = @{ Name = 'TypeColor'; Expression = { Get-PSWDeviceTypeColor -DeviceType $_.DeviceType } }
-    $rows = @($Hosts | Where-Object { $null -ne $_ } | Select-Object -Property IPAddress, $name, DeviceType, $mac, ResponseTime, $color)
+    $rows = @($Hosts | Where-Object { $null -ne $_ } | Select-Object -Property IPAddress, $name, DeviceType, $mac, $maker, ResponseTime, $color)
     $columns = @(
         @{ Name = 'IP Address'; Property = 'IPAddress'; Width = 15 }
         @{ Name = 'Hostname'; Property = 'Hostname'; Flex = $true; Color = 'White' }
@@ -1335,6 +1354,7 @@ function Show-PSWHostTable {
         @{ Name = 'Response'; Property = 'ResponseTime'; Width = 9 }
     )
     if ($isNarrow) { $columns = $columns[0..3] }
+    if ($withVendor) { $columns = $columns[0..3] + @{ Name = 'Vendor'; Property = 'Vendor'; Width = 14 } + $columns[4] }
     Show-PSWHeader -Text 'HOSTS'
     Write-PSWTable -Rows $rows -EmptyText '(no hosts)' -Columns $columns
 }
